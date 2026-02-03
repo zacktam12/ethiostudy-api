@@ -5,6 +5,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class UsersService {
   constructor(private prisma: PrismaService) {}
 
+  // tobe updated while implmenting profile update and get user profile
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
