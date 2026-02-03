@@ -10,7 +10,9 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
-        enrollments: true,
+        _count: {
+          select: { enrollments: true },
+        },
       },
     });
 
@@ -18,14 +20,13 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
-    const { password, hashedRefreshToken, ...userWithoutSecrets } = user;
+    const { password, hashedRefreshToken, _count, ...userWithoutSecrets } = user;
 
     return {
       success: true,
       data: {
         ...userWithoutSecrets,
-        enrollmentCount: user.enrollments.length,
-        // completedCourses: 0 // Placeholder logic, requires Course/Progress models to calculate
+        enrollmentCount: _count.enrollments,
       },
     };
   }
