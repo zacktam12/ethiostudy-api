@@ -4,9 +4,7 @@ import {
   IsString,
   MinLength,
   IsOptional,
-  IsEnum,
 } from 'class-validator';
-import { UserRole } from '../../../generated/prisma/enums';
 
 export class SignupDto {
   @IsEmail()
@@ -27,12 +25,8 @@ export class SignupDto {
   lastName: string;
 
   @IsString()
-  @IsNotEmpty()
-  phoneNumber: string;
-
   @IsOptional()
-  @IsEnum(UserRole)
-  role?: UserRole; // Optional: default is STUDENT in schema
+  phoneNumber?: string;
 }
 
 export class SigninDto {

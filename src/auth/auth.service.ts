@@ -27,7 +27,6 @@ export class AuthService {
           firstName: dto.firstName,
           lastName: dto.lastName,
           phoneNumber: dto.phoneNumber,
-          role: dto.role,
         },
       });
 
