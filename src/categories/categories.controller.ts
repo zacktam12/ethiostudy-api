@@ -16,8 +16,6 @@ import { UpdateCategoryDto } from './dto/update-category.dto';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
-// Import UserRole from the generated client.
-// Assuming the relative path is correct based on structure
 import { UserRole } from '../../generated/prisma/client';
 
 @Controller('categories')
