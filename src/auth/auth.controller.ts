@@ -15,7 +15,9 @@ import { GetUser } from './decorators/get-user.decorators';
 import { Roles } from './decorators/roles.decorator';
 import { RolesGuard } from './guards/roles.guard';
 import { User, UserRole } from '../../generated/prisma/client';
+import { ThrottleAuth } from '../common/decorators/custom-throttle.decorator';
 
+@ThrottleAuth()
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

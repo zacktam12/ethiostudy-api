@@ -50,6 +50,20 @@ NestJS + Prisma API for the EthioStudy platform.
    npx prisma migrate dev
    ```
 
+## Rate Limiting
+
+To prevent API abuse, rate limiting is implemented:
+
+- **Global Limit**: 100 requests per minute per IP.
+- **Auth Endpoints**: 20 requests per minute per IP.
+- **Response Headers**:
+    - `X-RateLimit-Limit`: The maximum number of requests.
+    - `X-RateLimit-Remaining`: The number of requests remaining in the current window.
+    - `X-RateLimit-Reset`: The time (in seconds) until the rate limit resets.
+- **Exceeded Limit**: Returns `429 Too Many Requests`.
+
+## Database Management
+
    If you are starting fresh without migrations:
 
    ```bash
