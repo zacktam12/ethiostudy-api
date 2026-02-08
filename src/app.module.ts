@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module';
 import { UsersModule } from './users/users.module';
 import { TeachersModule } from './teachers/teachers.module';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
+import { CategoriesModule } from './categories/categories.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
     AuthModule,
     UsersModule,
     TeachersModule,
+    CategoriesModule,
   ],
   providers: [
     {
