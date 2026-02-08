@@ -120,12 +120,13 @@ model TeacherVerification {
 
 // Course Catalog & Content
 model Category {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
-  parentId  String?
-  level     Int      @default(1)
-  createdAt DateTime @default(now())
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  description String?
+  parentId    String?
+  level       Int      @default(1)
+  createdAt   DateTime @default(now())
 
   // Relations
   parent   Category?  @relation("CategoryHierarchy", fields: [parentId], references: [id])
