@@ -1,0 +1,55 @@
+// src/modules/courses/courses.controller.ts
+import {
+  Controller,
+  Post,
+  UseGuards,
+  UseInterceptors,
+  UploadedFiles,
+  Body,
+  Req,
+  HttpCode,
+  HttpStatus,
+} from '@nestjs/common';
+import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { CoursesService } from './courses.service';
+// import { CreateCourseDto } from './dto/create-course.dto';
+// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
+import { UserRole } from 'generated/prisma/enums';
+import { CreateCourseDto } from './dto/create-course.dto';
+import { GetUser } from 'src/auth/decorators/get-user.decorators';
+// import { UserRole } from '@prisma/client';
+
+@Controller('courses')
+@UseGuards(JwtGuard, RolesGuard)
+export class CoursesController {
+  constructor(private readonly coursesService: CoursesService) {}
+
+  @Post('add-course')
+  @Roles(UserRole.TEACHER)
+  @HttpCode(HttpStatus.CREATED)
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'thumbnail', maxCount: 1 },
+      { name: 'previewVideo', maxCount: 1 },
+    ]),
+  )
+  async createCourse(
+    @GetUser('id') id,
+    @Body() dto: CreateCourseDto,
+    @UploadedFiles()
+    files: {
+      thumbnail?: Express.Multer.File[];
+      previewVideo?: Express.Multer.File[];
+    },
+  ) {
+    return this.coursesService.createCourse(
+      id,
+      dto,
+      files.thumbnail?.[0],
+      files.previewVideo?.[0],
+    );
+  }
+}

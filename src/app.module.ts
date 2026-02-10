@@ -8,6 +8,7 @@ import { UsersModule } from './users/users.module';
 import { TeachersModule } from './teachers/teachers.module';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 import { CategoriesModule } from './categories/categories.module';
+import { CoursesModule } from './courses/courses.module';
 
 @Module({
   imports: [
@@ -25,6 +26,7 @@ import { CategoriesModule } from './categories/categories.module';
     UsersModule,
     TeachersModule,
     CategoriesModule,
+    CoursesModule,
   ],
   providers: [
     {
