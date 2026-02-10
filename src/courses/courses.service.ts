@@ -9,18 +9,11 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import slugify from 'slugify';
 
+import 'multer';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCourseDto } from './dto/create-course.dto';
+import { UpdateCourseDto } from './dto/update-course.dto';
 import { CourseStatus } from 'generated/prisma/enums';
-
-export interface MulterFile {
-  fieldname: string;
-  originalname: string;
-  encoding: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
 
 @Injectable()
 export class CoursesService {
@@ -29,8 +22,8 @@ export class CoursesService {
   async createCourse(
     userId: string,
     dto: CreateCourseDto,
-    thumbnail?: MulterFile,
-    previewVideo?: MulterFile,
+    thumbnail?: Express.Multer.File,
+    previewVideo?: Express.Multer.File,
   ) {
     // Validate teacher profile
     const teacher = await this.prisma.teacherProfile.findUnique({
@@ -56,7 +49,6 @@ export class CoursesService {
     while (await this.prisma.course.findUnique({ where: { slug } })) {
       slug = `${baseSlug}-${counter++}`;
     }
-
 
     // Create course first (without file URLs)
 
@@ -88,9 +80,10 @@ export class CoursesService {
       course.id,
     );
 
-    if (!fs.existsSync(courseUploadDir)) fs.mkdirSync(courseUploadDir, { recursive: true });
+    if (!fs.existsSync(courseUploadDir))
+      fs.mkdirSync(courseUploadDir, { recursive: true });
 
-    const saveFile = (file: MulterFile, folder: string) => {
+    const saveFile = (file: Express.Multer.File, folder: string) => {
       const ext = path.extname(file.originalname);
       const fileName = `${randomUUID()}${ext}`;
       const filePath = path.join(folder, fileName);
@@ -123,6 +116,137 @@ export class CoursesService {
         description: updatedCourse.description,
         price: updatedCourse.price,
         status: updatedCourse.status,
+        teacher: {
+          name: `${updatedCourse.teacher.user.firstName} ${updatedCourse.teacher.user.lastName}`,
+          headline: updatedCourse.teacher.headline,
+        },
+      },
+    };
+  }
+
+  // for update course endpoint
+  async updateCourse(
+    userId: string,
+    courseId: string,
+    dto: UpdateCourseDto,
+    thumbnail?: Express.Multer.File,
+    previewVideo?: Express.Multer.File,
+  ) {
+    // 1. Check if course exists
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: { teacher: true },
+    });
+
+    if (!course) throw new NotFoundException('Course not found');
+
+    // 2. Validate ownership
+    const teacher = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!teacher || course.teacherId !== teacher.id) {
+      throw new ForbiddenException(
+        'You are not authorized to update this course',
+      );
+    }
+
+    // 3. Validate Category if changing
+    if (dto.categoryId && dto.categoryId !== course.categoryId) {
+      const category = await this.prisma.category.findUnique({
+        where: { id: dto.categoryId },
+      });
+      if (!category) throw new NotFoundException('Category not found');
+    }
+
+    // 4. Handle slug update if title check
+    let slug = course.slug;
+    if (dto.title && dto.title !== course.title) {
+      const baseSlug = slugify(dto.title, { lower: true, strict: true });
+      slug = baseSlug;
+      let counter = 1;
+      while (
+        await this.prisma.course.findFirst({
+          where: { slug, NOT: { id: courseId } },
+        })
+      ) {
+        slug = `${baseSlug}-${counter++}`;
+      }
+    }
+
+    // 5. Handle File Uploads
+    const courseUploadDir = path.join(
+      process.cwd(),
+      'uploads',
+      'courses',
+      course.id,
+    );
+    if (!fs.existsSync(courseUploadDir))
+      fs.mkdirSync(courseUploadDir, { recursive: true });
+
+    const saveFile = (file: Express.Multer.File) => {
+      const ext = path.extname(file.originalname);
+      const fileName = `${randomUUID()}${ext}`;
+      const filePath = path.join(courseUploadDir, fileName);
+      fs.writeFileSync(filePath, file.buffer);
+      return `/uploads/courses/${course.id}/${fileName}`;
+    };
+
+    const deleteFile = (fileUrl: string) => {
+      const relativePath = fileUrl.replace('/uploads/courses/', '');
+      const fullPath = path.join(
+        process.cwd(),
+        'uploads',
+        'courses',
+        relativePath,
+      );
+
+      if (fs.existsSync(fullPath)) {
+        try {
+          fs.unlinkSync(fullPath);
+        } catch (e) {
+          console.error(`Failed to delete file: ${fullPath}`, e);
+        }
+      }
+    };
+
+    let thumbnailUrl = course.thumbnailUrl;
+    if (thumbnail) {
+      if (course.thumbnailUrl) deleteFile(course.thumbnailUrl);
+      thumbnailUrl = saveFile(thumbnail);
+    }
+
+    let previewVideoUrl = course.previewVideoUrl;
+    if (previewVideo) {
+      if (course.previewVideoUrl) deleteFile(course.previewVideoUrl);
+      previewVideoUrl = saveFile(previewVideo);
+    }
+
+    // 6. Update Database
+    const updatedCourse = await this.prisma.course.update({
+      where: { id: courseId },
+      data: {
+        ...dto,
+        slug,
+        thumbnailUrl,
+        previewVideoUrl,
+      },
+      include: { teacher: { include: { user: true } } },
+    });
+
+    return {
+      success: true,
+      message: 'Course updated successfully',
+      data: {
+        id: updatedCourse.id,
+        title: updatedCourse.title,
+        slug: updatedCourse.slug,
+        description: updatedCourse.description,
+        price: updatedCourse.price,
+        status: updatedCourse.status,
+        thumbnailUrl: updatedCourse.thumbnailUrl,
+        previewVideoUrl: updatedCourse.previewVideoUrl,
+        updatedAt: updatedCourse.updatedAt,
         teacher: {
           name: `${updatedCourse.teacher.user.firstName} ${updatedCourse.teacher.user.lastName}`,
           headline: updatedCourse.teacher.headline,
