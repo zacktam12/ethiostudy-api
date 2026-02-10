@@ -74,8 +74,8 @@ export class CoursesController {
       userId,
       courseId,
       dto,
-      files.thumbnail?.[0],
-      files.previewVideo?.[0],
+      files?.thumbnail?.[0],
+      files?.previewVideo?.[0],
     );
   }
 }
