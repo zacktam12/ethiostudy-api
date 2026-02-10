@@ -29,9 +29,16 @@ export class UsersService {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
       include: {
+        teacherProfile: {
+          include: {
+            verifications: true
+          }
+        }
+        ,
         _count: {
           select: { enrollments: true },
         },
+      
       },
     });
 
@@ -62,7 +69,7 @@ export class UsersService {
 
     let avatarUrl = user.avatarUrl;
 
-    // 👇 handle avatar update if file exists
+    //  handle avatar update if file exists
     if (file) {
       // delete old avatar if exists
       if (avatarUrl) {
