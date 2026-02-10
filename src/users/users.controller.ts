@@ -8,7 +8,8 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { MulterFile, UsersService } from './users.service';
+import { UsersService } from './users.service';
+import 'multer';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
 import { GetUser } from '../auth/decorators/get-user.decorators';
 import { User } from '../../generated/prisma/client';
@@ -46,7 +47,7 @@ export class UsersController {
   async updateProfile(
     @GetUser('id') userId: string,
     @Body() body: UpdateProfileDto,
-    @UploadedFile() file?: MulterFile,
+    @UploadedFile() file?: Express.Multer.File,
   ) {
     return this.usersService.updateProfile(userId, body, file);
   }

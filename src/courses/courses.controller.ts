@@ -1,4 +1,3 @@
-// src/modules/courses/courses.controller.ts
 import {
   Controller,
   Post,
@@ -12,15 +11,12 @@ import {
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CoursesService } from './courses.service';
-// import { CreateCourseDto } from './dto/create-course.dto';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
-import { UserRole } from 'generated/prisma/enums';
+import { UserRole } from 'generated/prisma/client';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
-// import { UserRole } from '@prisma/client';
 
 @Controller('courses')
 @UseGuards(JwtGuard, RolesGuard)

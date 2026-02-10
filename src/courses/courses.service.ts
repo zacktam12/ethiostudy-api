@@ -9,18 +9,10 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import slugify from 'slugify';
 
+import 'multer';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { CourseStatus } from 'generated/prisma/enums';
-
-export interface MulterFile {
-  fieldname: string;
-  originalname: string;
-  encoding: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
 
 @Injectable()
 export class CoursesService {
@@ -29,8 +21,8 @@ export class CoursesService {
   async createCourse(
     userId: string,
     dto: CreateCourseDto,
-    thumbnail?: MulterFile,
-    previewVideo?: MulterFile,
+    thumbnail?: Express.Multer.File,
+    previewVideo?: Express.Multer.File,
   ) {
     // Validate teacher profile
     const teacher = await this.prisma.teacherProfile.findUnique({
@@ -56,7 +48,6 @@ export class CoursesService {
     while (await this.prisma.course.findUnique({ where: { slug } })) {
       slug = `${baseSlug}-${counter++}`;
     }
-
 
     // Create course first (without file URLs)
 
@@ -88,9 +79,10 @@ export class CoursesService {
       course.id,
     );
 
-    if (!fs.existsSync(courseUploadDir)) fs.mkdirSync(courseUploadDir, { recursive: true });
+    if (!fs.existsSync(courseUploadDir))
+      fs.mkdirSync(courseUploadDir, { recursive: true });
 
-    const saveFile = (file: MulterFile, folder: string) => {
+    const saveFile = (file: Express.Multer.File, folder: string) => {
       const ext = path.extname(file.originalname);
       const fileName = `${randomUUID()}${ext}`;
       const filePath = path.join(folder, fileName);

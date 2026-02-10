@@ -8,18 +8,10 @@ import { UpdateProfileDto } from './dto/update-users-profile.dto';
 
 import * as fs from 'fs';
 import * as path from 'path';
+import 'multer';
 import { randomUUID } from 'crypto';
 
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
-
-export interface MulterFile {
-  fieldname: string;
-  originalname: string;
-  encoding: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
 
 @Injectable()
 export class UsersService {
@@ -31,14 +23,12 @@ export class UsersService {
       include: {
         teacherProfile: {
           include: {
-            verifications: true
-          }
-        }
-        ,
+            verifications: true,
+          },
+        },
         _count: {
           select: { enrollments: true },
         },
-      
       },
     });
 
@@ -58,7 +48,11 @@ export class UsersService {
     };
   }
 
-  async updateProfile(id: string, body: UpdateProfileDto, file?: MulterFile) {
+  async updateProfile(
+    id: string,
+    body: UpdateProfileDto,
+    file?: Express.Multer.File,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { id },
     });
@@ -111,7 +105,7 @@ export class UsersService {
     };
   }
 
-  private async uploadAvatar(file: MulterFile, userId: string) {
+  private async uploadAvatar(file: Express.Multer.File, userId: string) {
     if (!file) {
       throw new BadRequestException('No file provided');
     }
