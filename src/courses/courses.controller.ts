@@ -9,6 +9,9 @@ import {
   Req,
   HttpCode,
   HttpStatus,
+  Get,
+  Param,
+  NotFoundException,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CoursesService } from './courses.service';
@@ -51,5 +54,18 @@ export class CoursesController {
       files.thumbnail?.[0],
       files.previewVideo?.[0],
     );
+  }
+
+
+  @Get(':id')
+  async getCourseById(@Param('id') courseId: string) {
+    try {
+      return await this.coursesService.getCourseById(courseId);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
   }
 }
