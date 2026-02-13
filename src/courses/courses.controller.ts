@@ -12,6 +12,7 @@ import {
   Get,
   Param,
   NotFoundException,
+  Query,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CoursesService } from './courses.service';
@@ -21,6 +22,7 @@ import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { UserRole } from 'generated/prisma/client';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
+import { GetCoursesDto } from './dto/get-courses.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
 
 @Controller('courses')
@@ -52,6 +54,11 @@ export class CoursesController {
       files.thumbnail?.[0],
       files.previewVideo?.[0],
     );
+  }
+
+  @Get()
+  async findAll(@Query() query: GetCoursesDto) {
+    return this.coursesService.listCourses(query);
   }
 
   @Get(':id')
