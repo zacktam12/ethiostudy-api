@@ -1,7 +1,7 @@
-// src/modules/courses/courses.controller.ts
 import {
   Controller,
   Post,
+  Put,
   UseGuards,
   UseInterceptors,
   UploadedFiles,
@@ -15,15 +15,13 @@ import {
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CoursesService } from './courses.service';
-// import { CreateCourseDto } from './dto/create-course.dto';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
-import { UserRole } from 'generated/prisma/enums';
+import { UserRole } from 'generated/prisma/client';
 import { CreateCourseDto } from './dto/create-course.dto';
+import { UpdateCourseDto } from './dto/update-course.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
-// import { UserRole } from '@prisma/client';
 
 @Controller('courses')
 @UseGuards(JwtGuard, RolesGuard)
@@ -56,7 +54,6 @@ export class CoursesController {
     );
   }
 
-
   @Get(':id')
   async getCourseById(@Param('id') courseId: string) {
     try {
@@ -67,5 +64,31 @@ export class CoursesController {
       }
       throw error;
     }
+  }
+  @Put(':id')
+  @Roles(UserRole.TEACHER)
+  @UseInterceptors(
+    FileFieldsInterceptor([
+      { name: 'thumbnail', maxCount: 1 },
+      { name: 'previewVideo', maxCount: 1 },
+    ]),
+  )
+  async updateCourse(
+    @GetUser('id') userId: string,
+    @Param('id') courseId: string,
+    @Body() dto: UpdateCourseDto,
+    @UploadedFiles()
+    files: {
+      thumbnail?: Express.Multer.File[];
+      previewVideo?: Express.Multer.File[];
+    },
+  ) {
+    return this.coursesService.updateCourse(
+      userId,
+      courseId,
+      dto,
+      files?.thumbnail?.[0],
+      files?.previewVideo?.[0],
+    );
   }
 }
