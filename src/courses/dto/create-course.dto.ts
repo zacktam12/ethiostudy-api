@@ -25,6 +25,7 @@ export class CreateCourseDto {
   @Type(() => Number)
   @IsNumber()
   @Min(0)
+  @IsOptional()
   price!: number;
 
   @IsString()

@@ -2,7 +2,6 @@ import {
   Controller,
   Post,
   Put,
-  Param,
   UseGuards,
   UseInterceptors,
   UploadedFiles,
@@ -10,6 +9,9 @@ import {
   Req,
   HttpCode,
   HttpStatus,
+  Get,
+  Param,
+  NotFoundException,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
 import { CoursesService } from './courses.service';
@@ -52,6 +54,17 @@ export class CoursesController {
     );
   }
 
+  @Get(':id')
+  async getCourseById(@Param('id') courseId: string) {
+    try {
+      return await this.coursesService.getCourseById(courseId);
+    } catch (error) {
+      if (error instanceof NotFoundException) {
+        throw new NotFoundException(error.message);
+      }
+      throw error;
+    }
+  }
   @Put(':id')
   @Roles(UserRole.TEACHER)
   @UseInterceptors(
