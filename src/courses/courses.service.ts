@@ -85,19 +85,40 @@ export class CoursesService {
     if (!fs.existsSync(courseUploadDir))
       fs.mkdirSync(courseUploadDir, { recursive: true });
 
-    const saveFile = (file: Express.Multer.File, folder: string) => {
-      const ext = path.extname(file.originalname);
-      const fileName = `${randomUUID()}${ext}`;
-      const filePath = path.join(folder, fileName);
-      fs.writeFileSync(filePath, file.buffer);
-      return `/uploads/courses/${course.id}/${fileName}`;
-    };
+const saveFile = (file: Express.Multer.File, folder: string, allowedTypes: string[]) => {
+  // Check MIME type
+  if (!allowedTypes.includes(file.mimetype)) {
+    throw new BadRequestException(
+      `Invalid file type. Allowed types: ${allowedTypes.join(', ')}`,
+    );
+  }
+
+  const ext = path.extname(file.originalname);
+  const fileName = `${randomUUID()}${ext}`;
+  const filePath = path.join(folder, fileName);
+  fs.writeFileSync(filePath, file.buffer);
+  return `/uploads/courses/${course.id}/${fileName}`;
+};
+
 
     let thumbnailUrl: string | null = null;
     let previewVideoUrl: string | null = null;
+    if (previewVideo) {
+      // Only allow video files
+      previewVideoUrl = saveFile(previewVideo, courseUploadDir, [
+        'video/mp4',
+        'video/quicktime', // .mov
+        'video/webm',
+      ]);
+    }
 
-    if (thumbnail) thumbnailUrl = saveFile(thumbnail, courseUploadDir);
-    if (previewVideo) previewVideoUrl = saveFile(previewVideo, courseUploadDir);
+    if (thumbnail) {
+      thumbnailUrl = saveFile(thumbnail, courseUploadDir, [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+      ]);
+    }
 
     // Update course with file URLs
 

@@ -9,6 +9,9 @@ import { TeachersModule } from './teachers/teachers.module';
 import { UserThrottlerGuard } from './common/guards/user-throttler.guard';
 import { CategoriesModule } from './categories/categories.module';
 import { CoursesModule } from './courses/courses.module';
+import { LessonsModule } from './lessons/lessons.module';
+// import { SectionModule } from './section/section.module';
+import { SectionsModule } from './sections/sections.module';
 
 @Module({
   imports: [
@@ -27,6 +30,9 @@ import { CoursesModule } from './courses/courses.module';
     TeachersModule,
     CategoriesModule,
     CoursesModule,
+    LessonsModule,
+    SectionsModule
+
   ],
   providers: [
     {
