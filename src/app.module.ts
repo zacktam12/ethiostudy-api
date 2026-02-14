@@ -12,6 +12,7 @@ import { CoursesModule } from './courses/courses.module';
 import { LessonsModule } from './lessons/lessons.module';
 // import { SectionModule } from './section/section.module';
 import { SectionsModule } from './sections/sections.module';
+import { FileModule } from './file/file.module';
 
 @Module({
   imports: [
@@ -31,7 +32,8 @@ import { SectionsModule } from './sections/sections.module';
     CategoriesModule,
     CoursesModule,
     LessonsModule,
-    SectionsModule
+    SectionsModule,
+    FileModule
 
   ],
   providers: [
