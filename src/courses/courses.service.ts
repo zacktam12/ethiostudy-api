@@ -13,7 +13,9 @@ import 'multer';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
+import { GetCoursesDto, SortOption } from './dto/get-courses.dto';
 import { CourseStatus } from 'generated/prisma/enums';
+import { Prisma } from '../../generated/prisma/client';
 
 @Injectable()
 export class CoursesService {
@@ -377,6 +379,125 @@ const saveFile = (file: Express.Multer.File, folder: string, allowedTypes: strin
         teacher: {
           name: `${updatedCourse.teacher.user.firstName} ${updatedCourse.teacher.user.lastName}`,
           headline: updatedCourse.teacher.headline,
+        },
+      },
+    };
+  }
+
+  async listCourses(dto: GetCoursesDto) {
+    const {
+      category,
+      level,
+      minPrice,
+      maxPrice,
+      price,
+      sort,
+      search,
+      page = 1,
+      limit = 10,
+    } = dto;
+
+    const where: Prisma.CourseWhereInput = {
+      status: CourseStatus.PUBLISHED,
+    };
+
+    if (category) {
+      where.category = {
+        slug: category,
+      };
+    }
+
+    if (level) {
+      where.educationalLevel = level;
+    }
+
+    if (minPrice !== undefined || maxPrice !== undefined) {
+      where.price = {};
+      if (minPrice !== undefined) where.price.gte = minPrice;
+      if (maxPrice !== undefined) where.price.lte = maxPrice;
+    } else if (price !== undefined) {
+      where.price = price;
+    }
+
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    // Sorting
+    const orderBy: Prisma.CourseOrderByWithRelationInput[] = [];
+
+    if (sort) {
+      switch (sort) {
+        case SortOption.POPULARITY:
+          orderBy.push({ totalEnrollments: 'desc' });
+          break;
+        case SortOption.RATING:
+          orderBy.push({ totalRating: 'desc' });
+          break;
+        case SortOption.NEWEST:
+          orderBy.push({ createdAt: 'desc' });
+          break;
+        case SortOption.PRICE_ASC:
+          orderBy.push({ price: 'asc' });
+          break;
+        case SortOption.PRICE_DESC:
+          orderBy.push({ price: 'desc' });
+          break;
+      }
+    } else {
+      orderBy.push({ createdAt: 'desc' }); // Default sort
+    }
+
+    // Pagination
+    const skip = (page - 1) * limit;
+
+    const [courses, total] = await Promise.all([
+      this.prisma.course.findMany({
+        where,
+        orderBy,
+        skip,
+        take: limit,
+        include: {
+          teacher: {
+            include: { user: true },
+          },
+          category: true,
+        },
+      }),
+      this.prisma.course.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      success: true,
+      data: {
+        courses: courses.map((course) => ({
+          id: course.id,
+          title: course.title,
+          slug: course.slug,
+          price: course.price,
+          rating: course.totalRating,
+          enrollments: course.totalEnrollments,
+          thumbnailUrl: course.thumbnailUrl,
+          teacher: {
+            name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
+            headline: course.teacher.headline,
+          },
+          educationalLevel: course.educationalLevel, // Returning this as per requirements context (filters)
+          category: {
+            name: course.category.name,
+            slug: course.category.slug,
+          },
+        })),
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages,
         },
       },
     };

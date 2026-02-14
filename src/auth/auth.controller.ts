@@ -7,6 +7,7 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { SigninDto, SignupDto } from './dto/auth.dto';
 import { JwtGuard } from './guards/jwt-auth.guard';
@@ -18,10 +19,12 @@ import { User, UserRole } from '../../generated/prisma/client';
 import { ThrottleAuth } from '../common/decorators/custom-throttle.decorator';
 
 @ThrottleAuth()
+@ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
+  @ApiOperation({ summary: 'Register a new user' })
   @Post('register')
   async register(@Body() dto: SignupDto) {
     const result = await this.authService.signup(dto);
@@ -31,6 +34,7 @@ export class AuthController {
     };
   }
 
+  @ApiOperation({ summary: 'Login user' })
   @HttpCode(HttpStatus.OK)
   @Post('login')
   async login(@Body() dto: SigninDto) {
@@ -41,6 +45,8 @@ export class AuthController {
     };
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Logout user' })
   @UseGuards(JwtGuard)
   @Post('logout')
   @HttpCode(HttpStatus.OK)
@@ -48,6 +54,8 @@ export class AuthController {
     return this.authService.logout(userId);
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Refresh access token' })
   @UseGuards(RefreshTokenGuard)
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
@@ -58,6 +66,8 @@ export class AuthController {
     return this.authService.refreshTokens(userId, refreshToken);
   }
 
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Get admin resource' })
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.ADMIN)
   @Get('admin')

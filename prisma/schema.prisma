@@ -170,6 +170,14 @@ model Course {
   ratings     Rating[]
 
   @@map("courses")
+  // Indexes for performance optimization
+  @@index([teacherId])
+  @@index([categoryId])
+  @@index([status, createdAt])        // For "Newest" sort on published courses
+  @@index([status, totalEnrollments]) // For "Popularity" sort
+  @@index([status, totalRating])      // For "Rating" sort
+  @@index([status, price])            // For Price sort and filtering
+  @@index([educationalLevel])         // For Level filtering
 }
 
 model Section {

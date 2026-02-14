@@ -12,8 +12,17 @@ import {
   Get,
   Param,
   NotFoundException,
+  Query,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
 import { CoursesService } from './courses.service';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -21,16 +30,46 @@ import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { UserRole } from 'generated/prisma/client';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
+import { GetCoursesDto } from './dto/get-courses.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
 
+@ApiTags('Courses')
 @Controller('courses')
-@UseGuards(JwtGuard, RolesGuard)
 export class CoursesController {
   constructor(private readonly coursesService: CoursesService) {}
 
   @Post('add-course')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
   @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Create a new course (Teacher only)' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        description: { type: 'string' },
+        categoryId: { type: 'string' },
+        price: { type: 'number' },
+        discountPrice: { type: 'number' },
+        shortDescription: { type: 'string' },
+        educationalLevel: { type: 'string' },
+        gradeLevel: { type: 'string' },
+        requirements: { type: 'array', items: { type: 'string' } },
+        learningOutcomes: { type: 'array', items: { type: 'string' } },
+        thumbnail: {
+          type: 'string',
+          format: 'binary',
+        },
+        previewVideo: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
   @UseInterceptors(
     FileFieldsInterceptor([
       { name: 'thumbnail', maxCount: 1 },
@@ -54,7 +93,19 @@ export class CoursesController {
     );
   }
 
+  @Get()
+  @ApiOperation({
+    summary: 'List all published courses with filtering and pagination',
+  })
+  @ApiResponse({ status: 200, description: 'Returns a list of courses' })
+  async findAll(@Query() query: GetCoursesDto) {
+    return this.coursesService.listCourses(query);
+  }
+
   @Get(':id')
+  @ApiOperation({ summary: 'Get course details by ID' })
+  @ApiResponse({ status: 200, description: 'Returns course details' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
   async getCourseById(@Param('id') courseId: string) {
     try {
       return await this.coursesService.getCourseById(courseId);
@@ -65,8 +116,12 @@ export class CoursesController {
       throw error;
     }
   }
+
   @Put(':id')
+  @ApiBearerAuth()
+  @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
+  @ApiOperation({ summary: 'Update an existing course (Teacher only)' })
   @UseInterceptors(
     FileFieldsInterceptor([
       { name: 'thumbnail', maxCount: 1 },
