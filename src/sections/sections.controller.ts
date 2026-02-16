@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   Param,
   Patch,
   Post,
@@ -72,5 +73,10 @@ export class SectionsController {
       success: true,
       message: 'Sections reordered successfully',
     };
+  }
+
+  @Get('section/:id')
+  async getSection(@Param('id') id: string){
+    return await this.sectionsService.getSection(id);
   }
 }
