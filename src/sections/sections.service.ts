@@ -31,6 +31,18 @@ export class SectionsService {
     return course;
   }
 
+  async getSection(id: string){
+    const section =  await this.prisma.section.findUnique({
+      where: {
+        id: id
+      }
+    })
+
+    if(!section) throw new NotFoundException("No section found");
+
+    return section;
+  }
+
   async create(courseId: string, dto: CreateSectionDto, userId: string) {
     await this.validateCourseOwnership(courseId, userId);
 

@@ -200,4 +200,15 @@ export class LessonsService {
       fs.unlinkSync(filePath);
     }
   }
+
+  async getLesson(id: string){
+    const lesson = await this.prisma.lesson.findUnique({
+      where: {
+        id: id
+      }
+    });
+
+    if(!lesson) throw new NotFoundException("No lesson found");
+    return lesson;
+  }
 }

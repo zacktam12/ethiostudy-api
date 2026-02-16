@@ -8,6 +8,7 @@ import {
   UploadedFile,
   UseInterceptors,
   UseGuards,
+  Get,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { LessonsService } from './lessons.service';
@@ -52,5 +53,10 @@ export class LessonsController {
     @Param('id') lessonId: string,
   ) {
     return this.lessonsService.deleteLesson(userId, lessonId);
+  }
+
+  @Get('lesson/:id')
+  getLesson(@Param('id') id: string){
+    this.lessonsService.getLesson(id);
   }
 }
