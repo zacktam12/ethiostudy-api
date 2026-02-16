@@ -143,4 +143,40 @@ export class SectionsService {
 
     return { message: 'Sections reordered successfully' };
   }
+
+
+async getAllSections(courseId: string) {
+
+
+  const course = await this.prisma.course.findUnique({
+    where: {
+      id: courseId,
+    },
+    include: {
+      sections: {
+        orderBy: {
+          order: 'asc',
+        },
+        include: {
+          lessons: {
+            orderBy: {
+              order: 'asc',
+            },
+          },
+        },
+      },
+    },
+  });
+
+  if (!course) {
+    throw new NotFoundException('Course not found');
+  }
+
+  return {
+    courseId: course.id,
+    courseTitle: course.title,
+    sections: course.sections,
+  };
+}
+
 }

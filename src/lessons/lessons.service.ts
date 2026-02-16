@@ -211,4 +211,26 @@ export class LessonsService {
     if(!lesson) throw new NotFoundException("No lesson found");
     return lesson;
   }
+
+async getAllLessons(sectionId: string) {
+  const section = await this.prisma.section.findUnique({
+    where: {
+      id: sectionId,
+    },
+    include: {
+      lessons: {
+        orderBy: {
+          order: 'asc',
+        },
+      },
+    },
+  });
+
+  if (!section) {
+    throw new NotFoundException('Section not found');
+  }
+
+  return section.lessons;
+}
+
 }
