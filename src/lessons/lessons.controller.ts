@@ -9,6 +9,7 @@ import {
   UseInterceptors,
   UseGuards,
   Get,
+  Patch,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { LessonsService } from './lessons.service';
@@ -17,6 +18,7 @@ import { UpdateLessonDto } from './dto/update-lesson.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
 import { AuthGuard } from '@nestjs/passport';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
+import { ReorderLessonsDto } from './dto/lesson-reorder.dto';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 // import { GetUser } from '../auth/decorators/get-user.decorator';
 
@@ -64,4 +66,15 @@ export class LessonsController {
   getAllLessons(@Param('id') id: string){
     return this.lessonsService.getAllLessons(id);
   }
+
+
+    @Patch('lessons/reorder')
+    async reorder(@Body() dto: ReorderLessonsDto,  @GetUser('id') userId: string) {
+      await this.lessonsService.reorderLessons(dto, userId);
+  
+      return {
+        success: true,
+        message: 'Sections reordered successfully',
+      };
+    }
 }

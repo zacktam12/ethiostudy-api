@@ -3,6 +3,7 @@ import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateSectionDto } from './dto/create-section.dto';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { ReorderSectionsDto } from './dto/reorder-section.dto';
+import { ReorderLessonsDto } from 'src/lessons/dto/lesson-reorder.dto';
 
 @Injectable()
 export class SectionsService {
@@ -178,5 +179,54 @@ async getAllSections(courseId: string) {
     sections: course.sections,
   };
 }
+
+
+async reorderLessons(dto: ReorderLessonsDto, userId: string) {
+  const teacher = await this.prisma.teacherProfile.findUnique({
+    where: { userId },
+  });
+
+  if (!teacher) {
+    throw new NotFoundException(
+      'You are not a teacher. Please sign up to be a teacher.',
+    );
+  }
+
+  const lessonIds = dto.lessons.map((l) => l.id);
+
+  const lessons = await this.prisma.lesson.findMany({
+    where: { id: { in: lessonIds } },
+    include: {
+      section: {
+        include: {
+          course: true,
+        },
+      },
+    },
+  });
+
+  if (lessons.length !== lessonIds.length) {
+    throw new NotFoundException('Some lessons not found');
+  }
+
+  for (const lesson of lessons) {
+    if (lesson.section.course.teacherId !== teacher.id) {
+      throw new ForbiddenException('Not allowed');
+    }
+  }
+
+  // Update orders
+  await Promise.all(
+    dto.lessons.map((item) =>
+      this.prisma.lesson.update({
+        where: { id: item.id },
+        data: { order: item.order },
+      }),
+    ),
+  );
+
+  return { message: 'Lessons reordered successfully' };
+}
+
 
 }
