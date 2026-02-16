@@ -1,8 +1,10 @@
 import {
   BadRequestException,
+  Body,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Patch,
 } from '@nestjs/common';
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateLessonDto } from './dto/create-lesson.dto';
@@ -10,6 +12,7 @@ import { UpdateLessonDto } from './dto/update-lesson.dto';
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
+import { ReorderLessonsDto } from './dto/lesson-reorder.dto';
 
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500MB
 const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/mkv'];
@@ -232,5 +235,51 @@ async getAllLessons(sectionId: string) {
 
   return section.lessons;
 }
+
+
+
+
+async reorderLessons(dto: ReorderLessonsDto, userId: string) {
+  const teacher = await this.prisma.teacherProfile.findUnique({
+    where: { userId },
+  });
+
+  if (!teacher) {
+    throw new NotFoundException(
+      'You are not a teacher. Please sign up to be a teacher.',
+    );
+  }
+
+  for (const item of dto.lessons) {
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: item.id },
+      include: {
+        section: {
+          include: {
+            course: true,
+          },
+        },
+      },
+    });
+
+    if (!lesson) {
+      throw new NotFoundException('Lesson not found');
+    }
+
+    if (lesson.section.course.teacherId !== teacher.id) {
+      throw new ForbiddenException('Not allowed');
+    }
+
+    await this.prisma.lesson.update({
+      where: { id: item.id },
+      data: { order: item.order },
+    });
+  }
+
+  return { message: 'Lessons reordered successfully' };
+}
+
+
+
 
 }

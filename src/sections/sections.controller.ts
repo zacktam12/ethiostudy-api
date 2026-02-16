@@ -84,4 +84,6 @@ export class SectionsController {
   getAllSection(@Param('id') id: string){
     return this.sectionsService.getAllSections(id);
   }
+
+
 }
