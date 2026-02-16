@@ -75,8 +75,13 @@ export class SectionsController {
     };
   }
 
-  @Get('section/:id')
+  @Get('sections/:id')
   async getSection(@Param('id') id: string){
     return await this.sectionsService.getSection(id);
+  }
+
+  @Get('courses/:id/sections')
+  getAllSection(@Param('id') id: string){
+    return this.sectionsService.getAllSections(id);
   }
 }

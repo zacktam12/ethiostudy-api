@@ -55,8 +55,13 @@ export class LessonsController {
     return this.lessonsService.deleteLesson(userId, lessonId);
   }
 
-  @Get('lesson/:id')
+  @Get('lessons/:id')
   getLesson(@Param('id') id: string){
-    this.lessonsService.getLesson(id);
+   return  this.lessonsService.getLesson(id);
+  }
+
+  @Get('sections/:id/lessons')
+  getAllLessons(@Param('id') id: string){
+    return this.lessonsService.getAllLessons(id);
   }
 }
