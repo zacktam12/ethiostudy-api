@@ -15,6 +15,7 @@ import { SectionsModule } from './sections/sections.module';
 import { FileModule } from './file/file.module';
 import { ReviewCourseModule } from './publishcourse/reviewcourse.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
+import { ProgressModule } from './progress/progress.module';
 
 
 
@@ -40,6 +41,7 @@ import { EnrollmentModule } from './enrollment/enrollment.module';
     FileModule,
     ReviewCourseModule,
     EnrollmentModule,
+    ProgressModule,
 
   ],
   providers: [
