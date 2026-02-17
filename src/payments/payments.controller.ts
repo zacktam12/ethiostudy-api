@@ -6,6 +6,7 @@ import {
   Param,
   UseGuards,
   Req,
+  Headers, // Import Headers
 } from '@nestjs/common';
 import { PaymentsService } from './payments.service';
 import { InitializePaymentDto } from './dto/initialize-payment.dto';
@@ -41,5 +42,15 @@ export class PaymentsController {
   @ApiResponse({ status: 200, description: 'Payment verification status' })
   async verifyPayment(@Param('tx_ref') tx_ref: string) {
     return this.paymentsService.verifyPayment(tx_ref);
+  }
+
+  @Post('webhook')
+  @ApiOperation({ summary: 'Handle Chapa payment webhook' })
+  @ApiResponse({ status: 200, description: 'Webhook processed successfully' })
+  async handleWebhook(
+    @Body() body: any,
+    @Headers('x-chapa-signature') signature: string,
+  ) {
+    return this.paymentsService.handleWebhook(body, signature);
   }
 }

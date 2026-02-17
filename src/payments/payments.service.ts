@@ -3,20 +3,24 @@ import {
   NotFoundException,
   BadRequestException,
   ConflictException,
+  Logger,
 } from '@nestjs/common';
 import { ChapaService, InitializeOptions } from 'chapa-nestjs';
 import { PrismaService } from '../prisma/prisma.service';
 import { User } from '../../generated/prisma/client';
 import { InitializePaymentDto } from './dto/initialize-payment.dto';
 import { PaymentStatus } from '../../generated/prisma/enums';
-// import { ConfigService } from '@nestjs/config';
+import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
 
 @Injectable()
 export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
   constructor(
     private readonly chapaService: ChapaService,
     private readonly prisma: PrismaService,
-    // private readonly configService: ConfigService,
+    private readonly configService: ConfigService,
   ) {}
 
   async initializePayment(user: User, dto: InitializePaymentDto) {
@@ -133,7 +137,15 @@ export class PaymentsService {
     }
 
     if (payment.status === PaymentStatus.COMPLETED) {
-      return { status: 'success', message: 'Payment already verified' };
+      return {
+        success: true,
+        message: 'Payment already verified',
+        data: {
+          status: 'COMPLETED',
+          tx_ref: payment.chapaTxRef,
+          paidAt: payment.paidAt,
+        },
+      };
     }
 
     // Call Chapa verify
@@ -157,7 +169,15 @@ export class PaymentsService {
           });
         });
 
-        return { success: true, message: 'Payment verified successfully' };
+        return {
+          success: true,
+          message: 'Payment verified successfully',
+          data: {
+            status: 'COMPLETED',
+            tx_ref: tx_ref,
+            paidAt: new Date(),
+          },
+        };
       } else {
         // Handle failure?
         await this.prisma.payment.update({
@@ -167,11 +187,71 @@ export class PaymentsService {
         return {
           success: false,
           message: 'Payment verification failed at gateway',
+          data: {
+            status: 'FAILED',
+            tx_ref: tx_ref,
+          },
         };
       }
     } catch (error) {
-      console.error('Chapa verification error:', error);
+      this.logger.error('Chapa verification error:', error);
       throw new BadRequestException('Could not verify payment');
+    }
+  }
+
+  async handleWebhook(body: any, signature: string) {
+    // 1. Validate Webhook Signature
+    const secret =
+      this.configService.get<string>('CHAPA_WEBHOOK_SECRET') ||
+      this.configService.get<string>('CHAPA_SECRET_KEY');
+
+    // Simple signature validation for demonstration.
+    // In production, use raw body buffering middleware to get exact request body for HMAC check.
+    if (secret && signature) {
+      // Here we just log if signature is missing or verify fails, but proceeding with caution via re-verification.
+      try {
+        const hash = crypto
+          .createHmac('sha256', secret)
+          .update(JSON.stringify(body))
+          .digest('hex');
+        if (hash !== signature) {
+          this.logger.warn(
+            `Webhook signature mismatch. metrics: body_hash=${hash}, signature=${signature}`,
+          );
+        }
+      } catch (e) {
+        this.logger.warn('Error verifying signature', e);
+      }
+    }
+
+    // 2. Extract Transaction Reference
+    // Chapa webhook payload structure: { event: '...', data: { tx_ref: '...' } } or { ... tx_ref: '...' } depending on version
+    // We look for tx_ref in multiple places to be robust.
+    const eventData = body.data || body;
+    const tx_ref = eventData.tx_ref || eventData.reference || body.tx_ref;
+
+    if (!tx_ref) {
+      // If we can't find reference, we can't update payment.
+      // Return 200 to acknowledge receipt and stop retries (since we can't process it anyway).
+      this.logger.error(
+        'Transaction reference not found in webhook payload',
+        body,
+      );
+      return { success: false, message: 'Transaction reference missing' };
+    }
+
+    // 3. Verify Payment Status with Chapa (Double Check)
+    // We reuse verifyPayment to ensure consistency and security.
+    try {
+      const result = await this.verifyPayment(tx_ref);
+      this.logger.log(
+        `Webhook processed for tx_ref: ${tx_ref}. Status: ${result.success ? 'Success' : 'Failed'}`,
+      );
+      return { success: true, message: 'Webhook processed successfully' };
+    } catch (error) {
+      this.logger.error(`Webhook processing failed for ${tx_ref}`, error);
+      // Return 200 to acknowledge receipt to Chapa to prevent retries loop
+      return { success: true, message: 'Webhook processed with error' };
     }
   }
 }
