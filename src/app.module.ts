@@ -15,7 +15,7 @@ import { SectionsModule } from './sections/sections.module';
 import { FileModule } from './file/file.module';
 import { ReviewCourseModule } from './publishcourse/reviewcourse.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
-
+import { PaymentsModule } from './payments/payments.module';
 
 @Module({
   imports: [
@@ -38,8 +38,8 @@ import { EnrollmentModule } from './enrollment/enrollment.module';
     SectionsModule,
     FileModule,
     ReviewCourseModule,
-    EnrollmentModule
-
+    EnrollmentModule,
+    PaymentsModule,
   ],
   providers: [
     {
