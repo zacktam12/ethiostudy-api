@@ -1,0 +1,183 @@
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
+import { CreateQuizDto, QuizMode } from './dto/create-quiz.dto';
+import { QuestionType } from 'generated/prisma/enums';
+import * as mammoth from 'mammoth';
+import { CreateQuestionDto } from './dto/create-question.dto';
+
+@Injectable()
+export class QuizService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createQuiz(
+    dto: CreateQuizDto,
+    file: Express.Multer.File,
+    userId: string,
+  ) {
+    const { lessonId, title, description, timeLimit, passScore, mode } = dto;
+
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      include: { section: { include: { course: true } } },
+    });
+
+    if (!lesson) throw new NotFoundException('Lesson not found');
+
+    const course = lesson.section.course;
+
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!teacherProfile || teacherProfile.id !== course.teacherId) {
+      throw new ForbiddenException('You are not allowed to create quiz for this course');
+    }
+
+    const existingQuiz = await this.prisma.quiz.findUnique({ where: { lessonId } });
+    if (existingQuiz) throw new BadRequestException('This lesson already has a quiz');
+
+    let questions: CreateQuestionDto[] | undefined = dto.questions;
+
+    if (mode === QuizMode.BULK) {
+      if (!file) throw new BadRequestException('File is required for bulk upload');
+      questions = await this.parseBulkFile(file);
+    }
+
+    if (!questions || questions.length === 0) {
+      throw new BadRequestException('Quiz must contain at least one question');
+    }
+
+    this.validateQuestions(questions);
+
+    const quiz = await this.prisma.$transaction(async (tx) => {
+      const createdQuiz = await tx.quiz.create({
+        data: { lessonId, title, description, timeLimit, passScore },
+      });
+
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+
+        const createdQuestion = await tx.question.create({
+          data: {
+            quizId: createdQuiz.id,
+            question: q.question,
+            type: q.type,
+            explanation: q.explanation, // now supports explanation
+            order: i + 1,
+          },
+        });
+
+        for (let j = 0; j < q.choices.length; j++) {
+          await tx.choice.create({
+            data: {
+              questionId: createdQuestion.id,
+              text: q.choices[j].text,
+              isCorrect: q.choices[j].isCorrect,
+              order: j + 1,
+            },
+          });
+        }
+      }
+
+      return createdQuiz;
+    });
+
+    return {
+      id: quiz.id,
+      lessonId: quiz.lessonId,
+      title: quiz.title,
+      questionCount: questions.length,
+      createdAt: quiz.createdAt,
+    };
+  }
+
+  private validateQuestions(questions: CreateQuestionDto[]) {
+    questions.forEach((q, index) => {
+      if (!q.choices || q.choices.length === 0) {
+        throw new BadRequestException(`Question ${index + 1} must have choices`);
+      }
+
+      const hasCorrect = q.choices.some((c) => c.isCorrect);
+      if (!hasCorrect) throw new BadRequestException(`Question ${index + 1} must have at least one correct answer`);
+
+      if (q.type === QuestionType.TRUE_FALSE && q.choices.length !== 2) {
+        throw new BadRequestException(`TRUE_FALSE question ${index + 1} must have exactly 2 choices`);
+      }
+    });
+  }
+
+  // ===============================
+  // ✅ DOCX-ONLY BULK FILE PARSER
+  // ===============================
+  async parseBulkFile(file: Express.Multer.File): Promise<CreateQuestionDto[]> {
+    if (
+      file.mimetype !==
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    ) {
+      throw new BadRequestException('Only DOCX files are supported for bulk upload');
+    }
+
+    const result = await mammoth.extractRawText({ buffer: file.buffer });
+    const text = result.value;
+
+    return this.extractQuestionsFromText(text);
+  }
+
+  // ===============================
+  // ✅ TEXT → QUESTIONS EXTRACTOR
+  // ===============================
+  private extractQuestionsFromText(text: string): CreateQuestionDto[] {
+    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+
+    const questions: CreateQuestionDto[] = [];
+    let currentQuestion: CreateQuestionDto | null = null;
+
+    for (const line of lines) {
+      // Question detection (e.g., 1. What is 2+2?)
+      if (/^\d+\./.test(line)) {
+        if (currentQuestion) questions.push(currentQuestion);
+
+        currentQuestion = {
+          question: line.replace(/^\d+\.\s*/, ''),
+          type: QuestionType.MULTIPLE_CHOICE,
+          explanation: undefined,
+          choices: [],
+        };
+      }
+      // Choice detection (A., B., etc.)
+      else if (/^[A-Z]\./.test(line) && currentQuestion) {
+        const isCorrect = line.includes('*');
+        const cleanText = line.replace(/^[A-Z]\.\s*/, '').replace('*', '').trim();
+        currentQuestion.choices.push({ text: cleanText, isCorrect });
+      }
+      // Explanation detection
+      else if (/^Explanation:/i.test(line) && currentQuestion) {
+        currentQuestion.explanation = line.replace(/^Explanation:\s*/i, '');
+      }
+    }
+
+    if (currentQuestion) questions.push(currentQuestion);
+
+    // Auto-detect TRUE_FALSE
+    questions.forEach((q) => {
+      if (
+        q.choices.length === 2 &&
+        q.choices.some((c) => c.text.toLowerCase() === 'true') &&
+        q.choices.some((c) => c.text.toLowerCase() === 'false')
+      ) {
+        q.type = QuestionType.TRUE_FALSE;
+      }
+    });
+
+    if (questions.length === 0) {
+      throw new BadRequestException('No valid questions found in file. Check formatting.');
+    }
+
+    return questions;
+  }
+}
