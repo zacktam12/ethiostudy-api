@@ -17,6 +17,7 @@ import { ReviewCourseModule } from './publishcourse/reviewcourse.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
 
 
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -38,7 +39,7 @@ import { EnrollmentModule } from './enrollment/enrollment.module';
     SectionsModule,
     FileModule,
     ReviewCourseModule,
-    EnrollmentModule
+    EnrollmentModule,
 
   ],
   providers: [
