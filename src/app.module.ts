@@ -13,6 +13,9 @@ import { LessonsModule } from './lessons/lessons.module';
 // import { SectionModule } from './section/section.module';
 import { SectionsModule } from './sections/sections.module';
 import { FileModule } from './file/file.module';
+import { ReviewCourseModule } from './publishcourse/reviewcourse.module';
+import { EnrollmentModule } from './enrollment/enrollment.module';
+
 
 @Module({
   imports: [
@@ -33,7 +36,9 @@ import { FileModule } from './file/file.module';
     CoursesModule,
     LessonsModule,
     SectionsModule,
-    FileModule
+    FileModule,
+    ReviewCourseModule,
+    EnrollmentModule
 
   ],
   providers: [
