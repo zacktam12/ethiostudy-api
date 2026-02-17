@@ -2,17 +2,95 @@ import {
   Injectable,
   BadRequestException,
   ConflictException,
+  NotFoundException,
 } from '@nestjs/common';
 import 'multer';
 import * as fs from 'fs';
 import * as path from 'path';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTeacherApplicationDto } from './dto/create-teacher-application.dto';
-import { User } from '../../generated/prisma/client';
+import { GetTeacherCoursesDto } from './dto/get-teacher-courses.dto';
+import { Prisma, User } from '../../generated/prisma/client';
+import { PaymentStatus } from '../../generated/prisma/enums';
 
 @Injectable()
 export class TeachersService {
   constructor(private prisma: PrismaService) {}
+
+  async getTeacherCourses(userId: string, dto: GetTeacherCoursesDto) {
+    const teacher = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!teacher) {
+      throw new NotFoundException('Teacher profile not found');
+    }
+
+    const { status, page = 1, limit = 10 } = dto;
+
+    const where: Prisma.CourseWhereInput = {
+      teacherId: teacher.id,
+    };
+
+    if (status) {
+      where.status = status;
+    }
+
+    const skip = (page - 1) * limit;
+
+    const [courses, total] = await Promise.all([
+      this.prisma.course.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          enrollments: {
+            where: {
+              payment: {
+                status: PaymentStatus.COMPLETED,
+              },
+            },
+            select: {
+              payment: {
+                select: { teacherEarning: true },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.course.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
+
+    return {
+      success: true,
+      data: {
+        courses: courses.map((course) => {
+          const revenue = course.enrollments.reduce((sum, enrollment) => {
+            return sum + (enrollment.payment?.teacherEarning ?? 0);
+          }, 0);
+
+          return {
+            id: course.id,
+            title: course.title,
+            status: course.status,
+            enrollments: course.totalEnrollments,
+            rating: course.totalRating,
+            revenue,
+            createdAt: course.createdAt,
+          };
+        }),
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages,
+        },
+      },
+    };
+  }
 
   async applyForTeacher(
     user: User,
