@@ -58,7 +58,31 @@ export class PaymentsService {
     });
 
     if (existingEnrollment) {
-      throw new ConflictException('You are already enrolled in this course');
+      if (existingEnrollment.status === 'pending_payment') {
+        // Prevent deleting if it was created very recently (e.g. last 10 mins)
+        // This gives the user time to complete the transaction on Chapa if they are already there
+        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+
+        if (existingEnrollment.createdAt > tenMinutesAgo) {
+          throw new ConflictException(
+            'You have a pending payment for this course initiated less than 10 minutes ago. Please complete that payment or wait a few minutes.',
+          );
+        }
+
+        // Delete associated payments first
+        await this.prisma.payment.deleteMany({
+          where: { enrollmentId: existingEnrollment.id },
+        });
+
+        // If the enrollment is pending payment, we can assume the previous attempt failed
+        // or the user is retrying. We should delete the old enrollment to allow a new one.
+        // NOTE: In production, you might want to check for non-expired pending payments.
+        await this.prisma.enrollment.delete({
+          where: { id: existingEnrollment.id },
+        });
+      } else {
+        throw new ConflictException('You are already enrolled in this course');
+      }
     }
 
     // 3. Create Transaction Reference
@@ -110,15 +134,17 @@ export class PaymentsService {
     const initializeOptions: InitializeOptions = {
       first_name: user.firstName,
       last_name: user.lastName,
-      email: user.email,
+      email: user.email.trim(),
       currency: 'ETB',
       amount: payment.amount.toString(),
       tx_ref: tx_ref,
-      callback_url: `${baseUrl}/api/v1/payments/webhook`, // Webhook URL (POST)
-      return_url: `${frontendUrl}/payment/success?tx_ref=${tx_ref}`, // Frontend redirect
+      callback_url: `${baseUrl}/api/v1/payments/webhook`,
+      return_url: `${frontendUrl}/payment/success?tx_ref=${tx_ref}`,
       customization: {
-        title: `Payment for ${course.title}`,
-        description: `Course enrollment fee`,
+        title: `Course ${course.title}`
+          .replace(/[^a-zA-Z0-9\-_ .]/g, '')
+          .substring(0, 16),
+        description: `Enrollment fee`.substring(0, 16),
       },
     };
 
