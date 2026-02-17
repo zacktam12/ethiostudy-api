@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { randomUUID } from 'crypto';
 import { ProgressStatus } from 'generated/prisma/enums';
+import { ListEnrollmentsDto } from './dto/list-enrollments.dto';
 
 @Injectable()
 export class EnrollmentService {
@@ -155,7 +156,7 @@ export class EnrollmentService {
     enrollmentId: string,
     userId: string,
   ) {
-    // 1️⃣ Fetch enrollment
+    // Fetch enrollment
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
       include: {
@@ -176,19 +177,19 @@ export class EnrollmentService {
       throw new NotFoundException('Enrollment not found');
     }
 
-    // 2️⃣ Ensure ownership
+    // Ensure ownership
     if (enrollment.studentId !== userId) {
       throw new ForbiddenException('Access denied');
     }
 
-    // 3️⃣ Flatten all lessons
+    //  Flatten all lessons
     const lessons = enrollment.course.sections.flatMap(
       (section) => section.lessons,
     );
 
     const totalLessons = lessons.length;
 
-    // 4️⃣ Map lesson progress
+    // Map lesson progress
     const lessonProgressMap = new Map(
       enrollment.lessonProgress.map((lp) => [
         lp.lessonId,
@@ -208,19 +209,19 @@ export class EnrollmentService {
       };
     });
 
-    // 5️⃣ Calculate completed lessons
+    // Calculate completed lessons
     const completedLessons =
       enrollment.lessonProgress.filter(
         (lp) => lp.status === ProgressStatus.COMPLETED,
       ).length;
 
-    // 6️⃣ Calculate time spent
+    // Calculate time spent
     const timeSpent = enrollment.lessonProgress.reduce(
       (total, lp) => total + (lp.watchedDuration || 0),
       0,
     );
 
-    // 7️⃣ Calculate progress %
+    //  Calculate progress %
     const progress =
       totalLessons === 0
         ? 0
@@ -241,4 +242,72 @@ export class EnrollmentService {
       },
     };
   }
+async listEnrollments(
+  userId: string,
+  query: ListEnrollmentsDto,
+) {
+  const page = query.page || 1;
+  const limit = query.limit || 10;
+  const skip = (page - 1) * limit;
+
+  const where: any = {
+    studentId: userId,
+  };
+
+  if (query.status) {
+    where.status = query.status;
+  }
+
+  const total = await this.prisma.enrollment.count({
+    where,
+  });
+
+  const enrollments = await this.prisma.enrollment.findMany({
+    where,
+    skip,
+    take: limit,
+    orderBy: { createdAt: 'desc' },
+    include: {
+      course: {
+        include: {
+          teacher: {
+            include: {
+              user: true, 
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const formatted = enrollments.map((enrollment) => ({
+    id: enrollment.id,
+    course: {
+      id: enrollment.course.id,
+      title: enrollment.course.title,
+      thumbnailUrl: enrollment.course.thumbnailUrl,
+      teacher: {
+        name: `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`,
+      },
+    },
+    status: enrollment.status,
+    progress: enrollment.progress,
+    enrolledAt: enrollment.createdAt,
+    lastAccessedAt: enrollment.updatedAt, 
+  }));
+
+  return {
+    success: true,
+    data: {
+      enrollments: formatted,
+      pagination: {
+        total,
+        page,
+        limit,
+      },
+    },
+  };
+}
+
+
 }

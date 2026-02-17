@@ -6,10 +6,12 @@ import {
   HttpCode,
   HttpStatus,
   Get,
+  Query,
 } from '@nestjs/common';
 import { EnrollmentService } from './enrollment.service';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
+import { ListEnrollmentsDto } from './dto/list-enrollments.dto';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 // import { GetUser } from '../auth/decorators/get-user.decorator';
 
@@ -36,6 +38,19 @@ export class EnrollmentController {
     return this.enrollmentService.getEnrollmentProgress(
       enrollmentId,
       userId,
+    );
+  }
+
+
+    @Get('enrollments')
+  @UseGuards(JwtGuard)
+  async listEnrollments(
+    @Query() query: ListEnrollmentsDto,
+    @GetUser('id') userId: string,
+  ) {
+    return this.enrollmentService.listEnrollments(
+      userId,
+      query,
     );
   }
 }
