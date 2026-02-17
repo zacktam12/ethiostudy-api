@@ -1,7 +1,9 @@
 import {
   Controller,
+  Get,
   Post,
   Body,
+  Query,
   UseGuards,
   UseInterceptors,
   UploadedFile,
@@ -9,20 +11,50 @@ import {
   MaxFileSizeValidator,
   FileTypeValidator,
 } from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+  ApiConsumes,
+  ApiBody,
+} from '@nestjs/swagger';
 import 'multer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { TeachersService } from './teachers.service';
 import { CreateTeacherApplicationDto } from './dto/create-teacher-application.dto';
+import { GetTeacherCoursesDto } from './dto/get-teacher-courses.dto';
 import { GetUser } from '../auth/decorators/get-user.decorators';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
-import { User } from '../../generated/prisma/client';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { User, UserRole } from '../../generated/prisma/client';
 
+@ApiTags('Teachers')
 @Controller('teachers')
 @UseGuards(JwtGuard)
+@ApiBearerAuth()
 export class TeachersController {
   constructor(private readonly teachersService: TeachersService) {}
 
   @Post('apply')
+  @ApiOperation({ summary: 'Apply to become a teacher' })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        headline: { type: 'string' },
+        bio: { type: 'string' },
+        expertise: { type: 'array', items: { type: 'string' } },
+        documentType: { type: 'string' },
+        document: {
+          type: 'string',
+          format: 'binary',
+        },
+      },
+    },
+  })
   @UseInterceptors(FileInterceptor('document'))
   async apply(
     @GetUser() user: User,
@@ -39,5 +71,20 @@ export class TeachersController {
     document: Express.Multer.File,
   ) {
     return this.teachersService.applyForTeacher(user, dto, document);
+  }
+
+  @Get('me/courses')
+  @ApiOperation({ summary: "Get authenticated teacher's courses" })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns list of courses with stats and pagination',
+  })
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.TEACHER)
+  async getMyCourses(
+    @GetUser('id') userId: string,
+    @Query() query: GetTeacherCoursesDto,
+  ) {
+    return this.teachersService.getTeacherCourses(userId, query);
   }
 }
