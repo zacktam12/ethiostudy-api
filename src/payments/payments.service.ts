@@ -101,6 +101,12 @@ export class PaymentsService {
     });
 
     // 5. Initialize Chapa Payment
+    const baseUrl =
+      this.configService.get<string>('APP_URL') || 'https://api.ethiostudy.com';
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') ||
+      'https://ethiostudy.com';
+
     const initializeOptions: InitializeOptions = {
       first_name: user.firstName,
       last_name: user.lastName,
@@ -108,9 +114,8 @@ export class PaymentsService {
       currency: 'ETB',
       amount: payment.amount.toString(),
       tx_ref: tx_ref,
-      callback_url:
-        'https://api.ethiostudy.com/api/v1/payments/verify/' + tx_ref, // Webhook url
-      return_url: 'https://ethiostudy.com/payment/success?tx_ref=' + tx_ref, // Frontend redirect
+      callback_url: `${baseUrl}/api/v1/payments/webhook`, // Webhook URL (POST)
+      return_url: `${frontendUrl}/payment/success?tx_ref=${tx_ref}`, // Frontend redirect
       customization: {
         title: `Payment for ${course.title}`,
         description: `Course enrollment fee`,

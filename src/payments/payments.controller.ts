@@ -29,7 +29,20 @@ export class PaymentsController {
   @Post('initialize')
   @UseGuards(JwtGuard)
   @ApiOperation({ summary: 'Initialize course payment' })
-  @ApiResponse({ status: 201, description: 'Payment initialized successfully' })
+  @ApiResponse({
+    status: 201,
+    description: 'Payment initialized successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        checkout_url: {
+          type: 'string',
+          example: 'https://checkout.chapa.co/checkout/payment/123456789',
+        },
+        tx_ref: { type: 'string', example: 'tx-123456789' },
+      },
+    },
+  })
   async initializePayment(
     @GetUser() user: User,
     @Body() dto: InitializePaymentDto,
@@ -39,7 +52,25 @@ export class PaymentsController {
 
   @Get('verify/:tx_ref')
   @ApiOperation({ summary: 'Verify payment status' })
-  @ApiResponse({ status: 200, description: 'Payment verification status' })
+  @ApiResponse({
+    status: 200,
+    description: 'Payment verification status',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Payment verified successfully' },
+        data: {
+          type: 'object',
+          properties: {
+            status: { type: 'string', example: 'COMPLETED' },
+            tx_ref: { type: 'string', example: 'tx-123456789' },
+            paidAt: { type: 'string', format: 'date-time' },
+          },
+        },
+      },
+    },
+  })
   async verifyPayment(@Param('tx_ref') tx_ref: string) {
     return this.paymentsService.verifyPayment(tx_ref);
   }
