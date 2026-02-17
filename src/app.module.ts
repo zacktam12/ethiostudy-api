@@ -16,6 +16,7 @@ import { FileModule } from './file/file.module';
 import { ReviewCourseModule } from './publishcourse/reviewcourse.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
 import { ProgressModule } from './progress/progress.module';
+import { QuizModule } from './quiz/quiz.module';
 
 
 
@@ -42,6 +43,7 @@ import { ProgressModule } from './progress/progress.module';
     ReviewCourseModule,
     EnrollmentModule,
     ProgressModule,
+    QuizModule,
 
   ],
   providers: [
