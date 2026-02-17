@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { randomUUID } from 'crypto';
+import { ProgressStatus } from 'generated/prisma/enums';
 
 @Injectable()
 export class EnrollmentService {
@@ -145,6 +146,98 @@ export class EnrollmentService {
         paymentUrl,
         amount: course.price,
         currency: 'ETB',
+      },
+    };
+  }
+
+
+   async getEnrollmentProgress(
+    enrollmentId: string,
+    userId: string,
+  ) {
+    // 1️⃣ Fetch enrollment
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: {
+        course: {
+          include: {
+            sections: {
+              include: {
+                lessons: true,
+              },
+            },
+          },
+        },
+        lessonProgress: true,
+      },
+    });
+
+    if (!enrollment) {
+      throw new NotFoundException('Enrollment not found');
+    }
+
+    // 2️⃣ Ensure ownership
+    if (enrollment.studentId !== userId) {
+      throw new ForbiddenException('Access denied');
+    }
+
+    // 3️⃣ Flatten all lessons
+    const lessons = enrollment.course.sections.flatMap(
+      (section) => section.lessons,
+    );
+
+    const totalLessons = lessons.length;
+
+    // 4️⃣ Map lesson progress
+    const lessonProgressMap = new Map(
+      enrollment.lessonProgress.map((lp) => [
+        lp.lessonId,
+        lp,
+      ]),
+    );
+
+    const detailedLessons = lessons.map((lesson) => {
+      const progress = lessonProgressMap.get(lesson.id);
+
+      return {
+        lessonId: lesson.id,
+        title: lesson.title,
+        status: progress?.status || 'NOT_STARTED',
+        watchedDuration: progress?.watchedDuration || 0,
+        completedAt: progress?.completedAt || null,
+      };
+    });
+
+    // 5️⃣ Calculate completed lessons
+    const completedLessons =
+      enrollment.lessonProgress.filter(
+        (lp) => lp.status === ProgressStatus.COMPLETED,
+      ).length;
+
+    // 6️⃣ Calculate time spent
+    const timeSpent = enrollment.lessonProgress.reduce(
+      (total, lp) => total + (lp.watchedDuration || 0),
+      0,
+    );
+
+    // 7️⃣ Calculate progress %
+    const progress =
+      totalLessons === 0
+        ? 0
+        : Math.round(
+            (completedLessons / totalLessons) * 100,
+          );
+
+    return {
+      success: true,
+      data: {
+        enrollmentId: enrollment.id,
+        courseId: enrollment.courseId,
+        progress,
+        completedLessons,
+        totalLessons,
+        timeSpent,
+        lessons: detailedLessons,
       },
     };
   }

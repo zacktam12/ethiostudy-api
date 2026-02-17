@@ -5,6 +5,7 @@ import {
   UseGuards,
   HttpCode,
   HttpStatus,
+  Get,
 } from '@nestjs/common';
 import { EnrollmentService } from './enrollment.service';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
@@ -12,11 +13,11 @@ import { GetUser } from 'src/auth/decorators/get-user.decorators';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 // import { GetUser } from '../auth/decorators/get-user.decorator';
 
-@Controller('courses')
+@Controller()
 export class EnrollmentController {
   constructor(private readonly enrollmentService: EnrollmentService) {}
 
-  @Post(':courseId/enroll')
+  @Post('courses/:courseId/enroll')
   @UseGuards(JwtGuard)
   @HttpCode(HttpStatus.CREATED)
   async enroll(
@@ -24,5 +25,17 @@ export class EnrollmentController {
     @GetUser('id') userId: string,
   ) {
     return this.enrollmentService.enroll(courseId, userId);
+  }
+
+   @Get('enrollments/:enrollmentId/progress')
+  @UseGuards(JwtGuard)
+  async getEnrollmentProgress(
+    @Param('enrollmentId') enrollmentId: string,
+    @GetUser('id') userId: string,
+  ) {
+    return this.enrollmentService.getEnrollmentProgress(
+      enrollmentId,
+      userId,
+    );
   }
 }
