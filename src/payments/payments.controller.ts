@@ -35,11 +35,20 @@ export class PaymentsController {
     schema: {
       type: 'object',
       properties: {
-        checkout_url: {
-          type: 'string',
-          example: 'https://checkout.chapa.co/checkout/payment/123456789',
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Payment initialized' },
+        data: {
+          type: 'object',
+          properties: {
+            paymentUrl: {
+              type: 'string',
+              example: 'https://checkout.chapa.co/checkout/payment/123456789',
+            },
+            transactionId: { type: 'string', example: 'tx-123456789' },
+            amount: { type: 'number', example: 299.99 },
+            currency: { type: 'string', example: 'ETB' },
+          },
         },
-        tx_ref: { type: 'string', example: 'tx-123456789' },
       },
     },
   })
@@ -59,13 +68,14 @@ export class PaymentsController {
       type: 'object',
       properties: {
         success: { type: 'boolean', example: true },
-        message: { type: 'string', example: 'Payment verified successfully' },
         data: {
           type: 'object',
           properties: {
-            status: { type: 'string', example: 'COMPLETED' },
-            tx_ref: { type: 'string', example: 'tx-123456789' },
-            paidAt: { type: 'string', format: 'date-time' },
+            transactionId: { type: 'string', example: 'tx-123456789' },
+            status: { type: 'string', example: 'SUCCESS' },
+            amount: { type: 'number', example: 299.99 },
+            verifiedAt: { type: 'string', format: 'date-time' },
+            enrollmentStatus: { type: 'string', example: 'ACTIVE' },
           },
         },
       },

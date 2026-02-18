@@ -151,8 +151,14 @@ export class PaymentsService {
     const response = await this.chapaService.initialize(initializeOptions);
 
     return {
-      checkout_url: response.data.checkout_url,
-      tx_ref: tx_ref,
+      success: true,
+      message: 'Payment initialized',
+      data: {
+        paymentUrl: response.data.checkout_url,
+        transactionId: tx_ref,
+        amount: Number(payment.amount),
+        currency: 'ETB',
+      },
     };
   }
 
@@ -170,11 +176,12 @@ export class PaymentsService {
     if (payment.status === PaymentStatus.COMPLETED) {
       return {
         success: true,
-        message: 'Payment already verified',
         data: {
-          status: 'COMPLETED',
-          tx_ref: payment.chapaTxRef,
-          paidAt: payment.paidAt,
+          transactionId: payment.chapaTxRef,
+          status: 'SUCCESS',
+          amount: Number(payment.amount),
+          verifiedAt: payment.paidAt?.toISOString(),
+          enrollmentStatus: 'ACTIVE',
         },
       };
     }
@@ -186,6 +193,7 @@ export class PaymentsService {
       if (response.status === 'success' || response.data.status === 'success') {
         // Update Payment and Enrollment
         await this.prisma.$transaction(async (prisma) => {
+          // 1. Mark Payment as COMPLETED
           await prisma.payment.update({
             where: { id: payment.id },
             data: {
@@ -194,19 +202,43 @@ export class PaymentsService {
             },
           });
 
+          // 2. Activate Enrollment
           await prisma.enrollment.update({
             where: { id: payment.enrollment.id },
             data: { status: 'active' },
+          });
+
+          // 3. Update Teacher's Total Earnings
+          if (payment.teacherProfileId) {
+            await prisma.teacherProfile.update({
+              where: { id: payment.teacherProfileId },
+              data: {
+                totalEarnings: {
+                  increment: payment.teacherEarning,
+                },
+              },
+            });
+          }
+
+          // 4. Update Course Enrollement Count
+          await prisma.course.update({
+            where: { id: payment.enrollment.courseId },
+            data: {
+              totalEnrollments: {
+                increment: 1,
+              },
+            },
           });
         });
 
         return {
           success: true,
-          message: 'Payment verified successfully',
           data: {
-            status: 'COMPLETED',
-            tx_ref: tx_ref,
-            paidAt: new Date(),
+            transactionId: tx_ref,
+            status: 'SUCCESS',
+            amount: Number(payment.amount),
+            verifiedAt: new Date().toISOString(),
+            enrollmentStatus: 'ACTIVE',
           },
         };
       } else {
@@ -217,10 +249,12 @@ export class PaymentsService {
         });
         return {
           success: false,
-          message: 'Payment verification failed at gateway',
           data: {
+            transactionId: tx_ref,
             status: 'FAILED',
-            tx_ref: tx_ref,
+            amount: Number(payment.amount),
+            verifiedAt: null,
+            enrollmentStatus: payment.enrollment.status,
           },
         };
       }
