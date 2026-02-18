@@ -5,88 +5,80 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { randomUUID } from 'crypto';
+import { ProgressStatus } from 'generated/prisma/enums';
+import { ListEnrollmentsDto } from './dto/list-enrollments.dto';
 
 @Injectable()
 export class EnrollmentService {
   constructor(private prisma: PrismaService) {}
 
   async enroll(courseId: string, userId: string) {
-    //Find course with sections + lessons
     const course = await this.prisma.course.findUnique({
       where: { id: courseId },
       include: {
         sections: {
-          include: {
-            lessons: true,
-          },
+          include: { lessons: true },
         },
+        teacher: true,
       },
     });
 
-    if (!course) {
-      throw new NotFoundException('Course not found');
-    }
+    if (!course) throw new NotFoundException('Course not found');
 
-    //Course must be published
-    if (course.status !== 'PUBLISHED') {
-      throw new ForbiddenException('Course is not available for enrollment');
-    }
-
-    // Must be free
-    if (course.price > 0) {
-      throw new BadRequestException(
-        'This course is paid. Please complete payment to enroll.',
-      );
-    }
+    if (course.status !== 'PUBLISHED')
+      throw new ForbiddenException('Course not available');
 
     // Prevent duplicate enrollment
-    const existingEnrollment = await this.prisma.enrollment.findUnique({
+    const existing = await this.prisma.enrollment.findUnique({
       where: {
         studentId_courseId: {
           studentId: userId,
-          courseId: courseId,
+          courseId,
         },
       },
     });
 
-    if (existingEnrollment) {
-      throw new BadRequestException('You are already enrolled in this course');
-    }
+    if (existing)
+      throw new BadRequestException('Already enrolled in this course');
 
-    //  Create enrollment + initialize progress (transaction)
+    // FREE COURSE
+    if (course.price === 0) {
+      return this.handleFreeEnrollment(course, userId);
+    }
+    // PAID COURSE
+    return this.handlePaidEnrollment(course, userId);
+  }
+
+  // FREE ENROLLMENT
+  private async handleFreeEnrollment(course: any, userId: string) {
     const enrollment = await this.prisma.$transaction(async (tx) => {
-      // Create enrollment
       const newEnrollment = await tx.enrollment.create({
         data: {
           studentId: userId,
-          courseId: courseId,
+          courseId: course.id,
           progress: 0,
           status: 'active',
         },
       });
 
-      // Collect all lessons
-      const lessons = course.sections.flatMap((section) =>
-        section.lessons.map((lesson) => lesson.id),
+      const lessons = course.sections.flatMap((s) =>
+        s.lessons.map((l) => l.id),
       );
 
-      // Initialize lesson progress
-      if (lessons.length > 0) {
+      if (lessons.length) {
         await tx.lessonProgress.createMany({
           data: lessons.map((lessonId) => ({
             enrollmentId: newEnrollment.id,
-            lessonId: lessonId,
+            lessonId,
           })),
         });
       }
 
-      // Update total enrollments count
       await tx.course.update({
-        where: { id: courseId },
+        where: { id: course.id },
         data: {
-          totalEnrollments: {
-            increment: 1,
-          },
+          totalEnrollments: { increment: 1 },
         },
       });
 
@@ -105,4 +97,217 @@ export class EnrollmentService {
       },
     };
   }
+
+    // PAID ENROLLMENT
+  private async handlePaidEnrollment(course: any, userId: string) {
+    const txRef = `tx_${randomUUID()}`;
+
+    const enrollment = await this.prisma.$transaction(async (tx) => {
+      //  Create enrollment with PENDING status
+      const newEnrollment = await tx.enrollment.create({
+        data: {
+          studentId: userId,
+          courseId: course.id,
+          status: 'pending',
+          progress: 0,
+        },
+      });
+
+      // Calculate platform fee & teacher earning
+      const commissionRate = 15; // 15%
+      const platformFee = (course.price * commissionRate) / 100;
+      const teacherEarning = course.price - platformFee;
+
+      //  Create payment record
+      await tx.payment.create({
+        data: {
+          enrollmentId: newEnrollment.id,
+          amount: course.price,
+          commissionRate,
+          platformFee,
+          teacherEarning,
+          chapaTxRef: txRef,
+          status: 'PENDING',
+          currency: 'ETB',
+          teacherProfileId: course.teacherId,
+        },
+      });
+
+      return newEnrollment;
+    });
+
+    // Generate Chapa Payment URL
+    const paymentUrl = `https://api.chapa.co/checkout/${txRef}`;
+
+    return {
+      success: true,
+      message: 'Payment required',
+      data: {
+        enrollmentId: enrollment.id,
+        paymentUrl,
+        amount: course.price,
+        currency: 'ETB',
+      },
+    };
+  }
+
+
+   async getEnrollmentProgress(
+    enrollmentId: string,
+    userId: string,
+  ) {
+    // Fetch enrollment
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+      include: {
+        course: {
+          include: {
+            sections: {
+              include: {
+                lessons: true,
+              },
+            },
+          },
+        },
+        lessonProgress: true,
+      },
+    });
+
+    if (!enrollment) {
+      throw new NotFoundException('Enrollment not found');
+    }
+
+    // Ensure ownership
+    if (enrollment.studentId !== userId) {
+      throw new ForbiddenException('Access denied');
+    }
+
+    //  Flatten all lessons
+    const lessons = enrollment.course.sections.flatMap(
+      (section) => section.lessons,
+    );
+
+    const totalLessons = lessons.length;
+
+    // Map lesson progress
+    const lessonProgressMap = new Map(
+      enrollment.lessonProgress.map((lp) => [
+        lp.lessonId,
+        lp,
+      ]),
+    );
+
+    const detailedLessons = lessons.map((lesson) => {
+      const progress = lessonProgressMap.get(lesson.id);
+
+      return {
+        lessonId: lesson.id,
+        title: lesson.title,
+        status: progress?.status || 'NOT_STARTED',
+        watchedDuration: progress?.watchedDuration || 0,
+        completedAt: progress?.completedAt || null,
+      };
+    });
+
+    // Calculate completed lessons
+    const completedLessons =
+      enrollment.lessonProgress.filter(
+        (lp) => lp.status === ProgressStatus.COMPLETED,
+      ).length;
+
+    // Calculate time spent
+    const timeSpent = enrollment.lessonProgress.reduce(
+      (total, lp) => total + (lp.watchedDuration || 0),
+      0,
+    );
+
+    //  Calculate progress %
+    const progress =
+      totalLessons === 0
+        ? 0
+        : Math.round(
+            (completedLessons / totalLessons) * 100,
+          );
+
+    return {
+      success: true,
+      data: {
+        enrollmentId: enrollment.id,
+        courseId: enrollment.courseId,
+        progress,
+        completedLessons,
+        totalLessons,
+        timeSpent,
+        lessons: detailedLessons,
+      },
+    };
+  }
+async listEnrollments(
+  userId: string,
+  query: ListEnrollmentsDto,
+) {
+  const page = query.page || 1;
+  const limit = query.limit || 10;
+  const skip = (page - 1) * limit;
+
+  const where: any = {
+    studentId: userId,
+  };
+
+  if (query.status) {
+    where.status = query.status;
+  }
+
+  const total = await this.prisma.enrollment.count({
+    where,
+  });
+
+  const enrollments = await this.prisma.enrollment.findMany({
+    where,
+    skip,
+    take: limit,
+    orderBy: { createdAt: 'desc' },
+    include: {
+      course: {
+        include: {
+          teacher: {
+            include: {
+              user: true, 
+            },
+          },
+        },
+      },
+    },
+  });
+
+  const formatted = enrollments.map((enrollment) => ({
+    id: enrollment.id,
+    course: {
+      id: enrollment.course.id,
+      title: enrollment.course.title,
+      thumbnailUrl: enrollment.course.thumbnailUrl,
+      teacher: {
+        name: `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`,
+      },
+    },
+    status: enrollment.status,
+    progress: enrollment.progress,
+    enrolledAt: enrollment.createdAt,
+    lastAccessedAt: enrollment.updatedAt, 
+  }));
+
+  return {
+    success: true,
+    data: {
+      enrollments: formatted,
+      pagination: {
+        total,
+        page,
+        limit,
+      },
+    },
+  };
+}
+
+
 }
