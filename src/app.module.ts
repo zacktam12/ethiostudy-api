@@ -19,6 +19,7 @@ import { PaymentsModule } from './payments/payments.module';
 import { ProgressModule } from './progress/progress.module';
 import { QuizModule } from './quiz/quiz.module';
 import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
+import { CertificateModule } from './certificate/certificate.module';
 
 
 
@@ -47,7 +48,8 @@ import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
     PaymentsModule,
     ProgressModule,
     QuizModule,
-    QuizeAttemptModule
+    QuizeAttemptModule,
+    CertificateModule
 
   ],
   providers: [

@@ -54,6 +54,8 @@ export class CoursesService {
 
     // Create course first (without file URLs)
 
+
+    //get lesson and get section
     const course = await this.prisma.course.create({
       data: {
         teacherId: teacher.id,
