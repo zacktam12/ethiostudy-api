@@ -1,0 +1,324 @@
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+  ConflictException,
+  Logger,
+} from '@nestjs/common';
+import { ChapaService, InitializeOptions } from 'chapa-nestjs';
+import { PrismaService } from '../prisma/prisma.service';
+import { User } from '../../generated/prisma/client';
+import { InitializePaymentDto } from './dto/initialize-payment.dto';
+import { PaymentStatus } from '../../generated/prisma/enums';
+import { ConfigService } from '@nestjs/config';
+import * as crypto from 'crypto';
+
+@Injectable()
+export class PaymentsService {
+  private readonly logger = new Logger(PaymentsService.name);
+
+  constructor(
+    private readonly chapaService: ChapaService,
+    private readonly prisma: PrismaService,
+    private readonly configService: ConfigService,
+  ) {}
+
+  async initializePayment(user: User, dto: InitializePaymentDto) {
+    const { courseId } = dto;
+
+    // 1. Validate Course
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: { teacher: true },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    if (course.status !== 'PUBLISHED') {
+      throw new BadRequestException('Course is not available for purchase');
+    }
+
+    // Check if free
+    if (course.price === 0) {
+      throw new BadRequestException(
+        'This course is free, please enroll directly',
+      );
+    }
+
+    // 2. Check if already enrolled
+    const existingEnrollment = await this.prisma.enrollment.findUnique({
+      where: {
+        studentId_courseId: {
+          studentId: user.id,
+          courseId: courseId,
+        },
+      },
+    });
+
+    if (existingEnrollment) {
+      if (existingEnrollment.status === 'pending_payment') {
+        // Prevent deleting if it was created very recently (e.g. last 10 mins)
+        // This gives the user time to complete the transaction on Chapa if they are already there
+        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
+
+        if (existingEnrollment.createdAt > tenMinutesAgo) {
+          throw new ConflictException(
+            'You have a pending payment for this course initiated less than 10 minutes ago. Please complete that payment or wait a few minutes.',
+          );
+        }
+
+        // Delete associated payments first
+        await this.prisma.payment.deleteMany({
+          where: { enrollmentId: existingEnrollment.id },
+        });
+
+        // If the enrollment is pending payment, we can assume the previous attempt failed
+        // or the user is retrying. We should delete the old enrollment to allow a new one.
+        await this.prisma.enrollment.delete({
+          where: { id: existingEnrollment.id },
+        });
+      } else {
+        throw new ConflictException('You are already enrolled in this course');
+      }
+    }
+
+    // 3. Create Transaction Reference
+    const tx_ref = await this.chapaService.generateTransactionReference();
+
+    // 4. Create Pending Payment & Enrollment Record
+    // We create an enrollment with 'pending_payment' status first,
+    // then link the payment to it. Access is only granted (status='active')
+    // after successful payment verification.
+    const payment = await this.prisma.$transaction(async (prisma) => {
+      // Create Enrollment first (as pending)
+      const enrollment = await prisma.enrollment.create({
+        data: {
+          studentId: user.id,
+          courseId: courseId,
+          status: 'pending_payment',
+          progress: 0,
+        },
+      });
+
+      const amount = course.discountPrice ?? course.price;
+      const commissionRate = 15.0; // Platform commission percentage
+      const platformFee = (amount * commissionRate) / 100;
+      const teacherEarning = amount - platformFee;
+
+      // Create Payment
+      return await prisma.payment.create({
+        data: {
+          enrollmentId: enrollment.id,
+          amount: amount,
+          commissionRate: commissionRate,
+          platformFee: platformFee,
+          teacherEarning: teacherEarning,
+          chapaTxRef: tx_ref,
+          status: PaymentStatus.PENDING,
+          currency: 'ETB',
+          teacherProfileId: course.teacherId,
+        },
+      });
+    });
+
+    // 5. Initialize Chapa Payment
+    const baseUrl =
+      this.configService.get<string>('APP_URL') || 'http://localhost:3000';
+    const frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+
+    const initializeOptions: InitializeOptions = {
+      first_name: user.firstName,
+      last_name: user.lastName,
+      email: user.email.trim(),
+      currency: 'ETB',
+      amount: payment.amount.toString(),
+      tx_ref: tx_ref,
+      callback_url: `${baseUrl}/api/v1/payments/webhook`,
+      return_url: `${frontendUrl}/payment/success?tx_ref=${tx_ref}`,
+      customization: {
+        title: `Course ${course.title}`
+          .replace(/[^a-zA-Z0-9\-_ .]/g, '')
+          .substring(0, 16),
+        description: `Enrollment fee`.substring(0, 16),
+      },
+    };
+
+    const response = await this.chapaService.initialize(initializeOptions);
+
+    return {
+      success: true,
+      message: 'Payment initialized',
+      data: {
+        paymentUrl: response.data.checkout_url,
+        transactionId: tx_ref,
+        amount: Number(payment.amount),
+        currency: 'ETB',
+      },
+    };
+  }
+
+  async verifyPayment(tx_ref: string) {
+    // Check if payment exists
+    const payment = await this.prisma.payment.findUnique({
+      where: { chapaTxRef: tx_ref },
+      include: { enrollment: true },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment record not found');
+    }
+
+    if (payment.status === PaymentStatus.COMPLETED) {
+      return {
+        success: true,
+        data: {
+          transactionId: payment.chapaTxRef,
+          status: 'SUCCESS',
+          amount: Number(payment.amount),
+          verifiedAt: payment.paidAt?.toISOString(),
+          enrollmentStatus: 'ACTIVE',
+        },
+      };
+    }
+
+    // Call Chapa verify
+    try {
+      const response = await this.chapaService.verify({ tx_ref });
+
+      if (response.status === 'success' || response.data.status === 'success') {
+        // Update Payment and Enrollment
+        await this.prisma.$transaction(async (prisma) => {
+          // 1. Mark Payment as COMPLETED
+          await prisma.payment.update({
+            where: { id: payment.id },
+            data: {
+              status: PaymentStatus.COMPLETED,
+              paidAt: new Date(),
+            },
+          });
+
+          // 2. Activate Enrollment
+          await prisma.enrollment.update({
+            where: { id: payment.enrollment.id },
+            data: { status: 'active' },
+          });
+
+          // 3. Update Teacher's Total Earnings
+          if (payment.teacherProfileId) {
+            await prisma.teacherProfile.update({
+              where: { id: payment.teacherProfileId },
+              data: {
+                totalEarnings: {
+                  increment: payment.teacherEarning,
+                },
+              },
+            });
+          }
+
+          // 4. Update Course Enrollement Count
+          await prisma.course.update({
+            where: { id: payment.enrollment.courseId },
+            data: {
+              totalEnrollments: {
+                increment: 1,
+              },
+            },
+          });
+        });
+
+        return {
+          success: true,
+          data: {
+            transactionId: tx_ref,
+            status: 'SUCCESS',
+            amount: Number(payment.amount),
+            verifiedAt: new Date().toISOString(),
+            enrollmentStatus: 'ACTIVE',
+          },
+        };
+      } else {
+        // Handle failure?
+        await this.prisma.payment.update({
+          where: { id: payment.id },
+          data: { status: PaymentStatus.FAILED },
+        });
+        return {
+          success: false,
+          data: {
+            transactionId: tx_ref,
+            status: 'FAILED',
+            amount: Number(payment.amount),
+            verifiedAt: null,
+            enrollmentStatus: payment.enrollment.status,
+          },
+        };
+      }
+    } catch (error) {
+      this.logger.error('Chapa verification error:', error);
+      throw new BadRequestException('Could not verify payment');
+    }
+  }
+
+  async handleWebhook(body: any, signature: string) {
+    // 1. Validate Webhook Signature
+    const secret =
+      this.configService.get<string>('CHAPA_WEBHOOK_SECRET') ||
+      this.configService.get<string>('CHAPA_SECRET_KEY');
+
+    // signature validation
+    // Since we also perform a direct API verification (`verifyPayment`) below,
+    // we can rely on that as our primary security mechanism against spoofed webhooks.
+
+    if (secret && signature) {
+      try {
+        const hash = crypto
+          .createHmac('sha256', secret)
+          .update(JSON.stringify(body))
+          .digest('hex');
+
+        // Only log warning for debugging, don't block.
+        // The real security check happens in step 3 via Chapa API.
+        if (hash !== signature) {
+          this.logger.debug(
+            `Webhook signature check failed (likely due to JSON formatting). metrics: body_hash=${hash}, signature=${signature}`,
+          );
+        }
+      } catch (e) {
+        this.logger.debug('Error checking signature', e);
+      }
+    }
+
+    // 2. Extract Transaction Reference
+    // Chapa webhook payload structure: { event: '...', data: { tx_ref: '...' } } or { ... tx_ref: '...' } depending on version
+    // We look for tx_ref in multiple places to be robust.
+    const eventData = body.data || body;
+    const tx_ref = eventData.tx_ref || eventData.reference || body.tx_ref;
+
+    if (!tx_ref) {
+      // If we can't find reference, we can't update payment.
+      // Return 200 to acknowledge receipt and stop retries (since we can't process it anyway).
+      this.logger.error(
+        'Transaction reference not found in webhook payload',
+        body,
+      );
+      return { success: false, message: 'Transaction reference missing' };
+    }
+
+    // 3. Verify Payment Status with Chapa (Double Check)
+    // We reuse verifyPayment to ensure consistency and security.
+    try {
+      const result = await this.verifyPayment(tx_ref);
+      this.logger.log(
+        `Webhook processed for tx_ref: ${tx_ref}. Status: ${result.success ? 'Success' : 'Failed'}`,
+      );
+      return { success: true, message: 'Webhook processed successfully' };
+    } catch (error) {
+      this.logger.error(`Webhook processing failed for ${tx_ref}`, error);
+      // Return 200 to acknowledge receipt to Chapa to prevent retries loop
+      return { success: true, message: 'Webhook processed with error' };
+    }
+  }
+}

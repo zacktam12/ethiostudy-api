@@ -15,10 +15,10 @@ import { SectionsModule } from './sections/sections.module';
 import { FileModule } from './file/file.module';
 import { ReviewCourseModule } from './publishcourse/reviewcourse.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
+import { PaymentsModule } from './payments/payments.module';
 import { ProgressModule } from './progress/progress.module';
 import { QuizModule } from './quiz/quiz.module';
 import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
-
 
 
 
@@ -44,6 +44,7 @@ import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
     FileModule,
     ReviewCourseModule,
     EnrollmentModule,
+    PaymentsModule,
     ProgressModule,
     QuizModule,
     QuizeAttemptModule
