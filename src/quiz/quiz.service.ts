@@ -19,44 +19,65 @@ export class QuizService {
     file: Express.Multer.File,
     userId: string,
   ) {
-    const { lessonId, title, description, timeLimit, passScore, mode } = dto;
+    const { sectionId, title, description, timeLimit, passScore, mode } = dto;
 
-    const lesson = await this.prisma.lesson.findUnique({
-      where: { id: lessonId },
-      include: { section: { include: { course: true } } },
+
+    const section = await this.prisma.section.findUnique({
+      where: { id: sectionId },
+      include: { course: true },
     });
 
-    if (!lesson) throw new NotFoundException('Lesson not found');
+    if (!section) throw new NotFoundException('Section not found');
 
-    const course = lesson.section.course;
+    const course = section.course;
 
+    // Check teacher ownership
     const teacherProfile = await this.prisma.teacherProfile.findUnique({
       where: { userId },
     });
 
     if (!teacherProfile || teacherProfile.id !== course.teacherId) {
-      throw new ForbiddenException('You are not allowed to create quiz for this course');
+      throw new ForbiddenException(
+        'You are not allowed to create quiz for this course',
+      );
     }
 
-    const existingQuiz = await this.prisma.quiz.findUnique({ where: { lessonId } });
-    if (existingQuiz) throw new BadRequestException('This lesson already has a quiz');
+    // Prevent duplicate quiz per section (if rule is 1 quiz per section)
+    const existingQuiz = await this.prisma.quiz.findUnique({
+      where: { sectionId },
+    });
+
+    if (existingQuiz)
+      throw new BadRequestException('This section already has a quiz');
 
     let questions: CreateQuestionDto[] | undefined = dto.questions;
 
+    // BULK MODE
     if (mode === QuizMode.BULK) {
-      if (!file) throw new BadRequestException('File is required for bulk upload');
+      if (!file)
+        throw new BadRequestException('File is required for bulk upload');
+
       questions = await this.parseBulkFile(file);
     }
 
     if (!questions || questions.length === 0) {
-      throw new BadRequestException('Quiz must contain at least one question');
+      throw new BadRequestException(
+        'Quiz must contain at least one question',
+      );
     }
 
     this.validateQuestions(questions);
 
+    // TRANSACTION
     const quiz = await this.prisma.$transaction(async (tx) => {
       const createdQuiz = await tx.quiz.create({
-        data: { lessonId, title, description, timeLimit, passScore },
+        data: {
+          sectionId,
+          title,
+          description,
+          timeLimit,
+          passScore,
+        },
       });
 
       for (let i = 0; i < questions.length; i++) {
@@ -67,7 +88,7 @@ export class QuizService {
             quizId: createdQuiz.id,
             question: q.question,
             type: q.type,
-            explanation: q.explanation, // now supports explanation
+            explanation: q.explanation,
             order: i + 1,
           },
         });
@@ -89,37 +110,46 @@ export class QuizService {
 
     return {
       id: quiz.id,
-      lessonId: quiz.lessonId,
+      sectionId: quiz.sectionId,
       title: quiz.title,
       questionCount: questions.length,
       createdAt: quiz.createdAt,
     };
   }
 
+
+  //  QUESTION VALIDATION
   private validateQuestions(questions: CreateQuestionDto[]) {
     questions.forEach((q, index) => {
       if (!q.choices || q.choices.length === 0) {
-        throw new BadRequestException(`Question ${index + 1} must have choices`);
+        throw new BadRequestException(
+          `Question ${index + 1} must have choices`,
+        );
       }
 
       const hasCorrect = q.choices.some((c) => c.isCorrect);
-      if (!hasCorrect) throw new BadRequestException(`Question ${index + 1} must have at least one correct answer`);
+      if (!hasCorrect)
+        throw new BadRequestException(
+          `Question ${index + 1} must have at least one correct answer`,
+        );
 
       if (q.type === QuestionType.TRUE_FALSE && q.choices.length !== 2) {
-        throw new BadRequestException(`TRUE_FALSE question ${index + 1} must have exactly 2 choices`);
+        throw new BadRequestException(
+          `TRUE_FALSE question ${index + 1} must have exactly 2 choices`,
+        );
       }
     });
   }
 
-  // ===============================
-  // ✅ DOCX-ONLY BULK FILE PARSER
-  // ===============================
+  // DOCX-ONLY BULK FILE PARSER
   async parseBulkFile(file: Express.Multer.File): Promise<CreateQuestionDto[]> {
     if (
       file.mimetype !==
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     ) {
-      throw new BadRequestException('Only DOCX files are supported for bulk upload');
+      throw new BadRequestException(
+        'Only DOCX files are supported for bulk upload',
+      );
     }
 
     const result = await mammoth.extractRawText({ buffer: file.buffer });
@@ -128,17 +158,18 @@ export class QuizService {
     return this.extractQuestionsFromText(text);
   }
 
-  // ===============================
-  // ✅ TEXT → QUESTIONS EXTRACTOR
-  // ===============================
+  // TEXT → QUESTIONS EXTRACTOR
   private extractQuestionsFromText(text: string): CreateQuestionDto[] {
-    const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
+    const lines = text
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
 
     const questions: CreateQuestionDto[] = [];
     let currentQuestion: CreateQuestionDto | null = null;
 
     for (const line of lines) {
-      // Question detection (e.g., 1. What is 2+2?)
+      // Question detection
       if (/^\d+\./.test(line)) {
         if (currentQuestion) questions.push(currentQuestion);
 
@@ -149,15 +180,27 @@ export class QuizService {
           choices: [],
         };
       }
-      // Choice detection (A., B., etc.)
+
+      // Choice detection
       else if (/^[A-Z]\./.test(line) && currentQuestion) {
         const isCorrect = line.includes('*');
-        const cleanText = line.replace(/^[A-Z]\.\s*/, '').replace('*', '').trim();
-        currentQuestion.choices.push({ text: cleanText, isCorrect });
+        const cleanText = line
+          .replace(/^[A-Z]\.\s*/, '')
+          .replace('*', '')
+          .trim();
+
+        currentQuestion.choices.push({
+          text: cleanText,
+          isCorrect,
+        });
       }
+
       // Explanation detection
       else if (/^Explanation:/i.test(line) && currentQuestion) {
-        currentQuestion.explanation = line.replace(/^Explanation:\s*/i, '');
+        currentQuestion.explanation = line.replace(
+          /^Explanation:\s*/i,
+          '',
+        );
       }
     }
 
@@ -175,7 +218,9 @@ export class QuizService {
     });
 
     if (questions.length === 0) {
-      throw new BadRequestException('No valid questions found in file. Check formatting.');
+      throw new BadRequestException(
+        'No valid questions found in file. Check formatting.',
+      );
     }
 
     return questions;

@@ -54,6 +54,12 @@ enum NotificationType {
   VERIFICATION
 }
 
+enum QuizAttemptStatus {
+  IN_PROGRESS
+  COMPLETED
+}
+
+
 // ========== MODELS ==========
 
 // Identity & Access Management
@@ -191,6 +197,7 @@ model Section {
 
   // Relations
   course  Course   @relation(fields: [courseId], references: [id])
+  quiz             Quiz?
   lessons Lesson[]
 
   @@map("course_sections")
@@ -212,7 +219,6 @@ model Lesson {
   // Relations
   section          Section          @relation(fields: [sectionId], references: [id])
   resources        LessonResource[]
-  quiz             Quiz?
   lessonProgresses LessonProgress[]
 
   @@map("lessons")
@@ -236,7 +242,7 @@ model LessonResource {
 // Assessment System
 model Quiz {
   id          String   @id @default(cuid())
-  lessonId    String   @unique
+  sectionId    String   @unique
   title       String
   description String?
   timeLimit   Int? // in minutes
@@ -246,7 +252,7 @@ model Quiz {
   updatedAt   DateTime @updatedAt
 
   // Relations
-  lesson    Lesson        @relation(fields: [lessonId], references: [id])
+  section    Section        @relation(fields: [sectionId], references: [id])
   questions Question[]
   attempts  QuizAttempt[]
 
@@ -291,6 +297,7 @@ model QuizAttempt {
   studentId      String
   quizId         String
   score          Float
+  status         QuizAttemptStatus @default(IN_PROGRESS)
   totalQuestions Int
   correctAnswers Int
   percentage     Float

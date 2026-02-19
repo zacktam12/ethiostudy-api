@@ -18,6 +18,7 @@ import { EnrollmentModule } from './enrollment/enrollment.module';
 import { PaymentsModule } from './payments/payments.module';
 import { ProgressModule } from './progress/progress.module';
 import { QuizModule } from './quiz/quiz.module';
+import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
 
 @Module({
   imports: [
@@ -44,6 +45,8 @@ import { QuizModule } from './quiz/quiz.module';
     PaymentsModule,
     ProgressModule,
     QuizModule,
+    QuizeAttemptModule,
+
   ],
   providers: [
     {
