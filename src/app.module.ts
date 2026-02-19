@@ -20,6 +20,8 @@ import { ProgressModule } from './progress/progress.module';
 import { QuizModule } from './quiz/quiz.module';
 import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
 
+
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -45,7 +47,7 @@ import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
     PaymentsModule,
     ProgressModule,
     QuizModule,
-    QuizeAttemptModule,
+    QuizeAttemptModule
 
   ],
   providers: [

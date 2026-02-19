@@ -1,10 +1,12 @@
 import {
+    BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { QuizAttemptStatus } from 'generated/prisma/enums';
+import { SubmitQuizDto } from './dto/quiz-attempt.dto';
 
 @Injectable()
 export class QuizAttemptService {
@@ -78,6 +80,131 @@ export class QuizAttemptService {
         quizId: quiz.id,
         questions: safeQuestions,
         startedAt: attempt.createdAt,
+      },
+    };
+  }
+
+
+
+    async submitQuizAnswers(
+    attemptId: string,
+    dto: SubmitQuizDto,
+    studentId: string,
+  ) {
+    const attempt = await this.prisma.quizAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        quiz: {
+          include: {
+            questions: {
+              include: {
+                choices: true,
+              },
+            },
+            section: {
+              include: { course: true },
+            },
+          },
+        },
+      },
+    });
+
+    if (!attempt) throw new NotFoundException('Attempt not found');
+
+    if (attempt.studentId !== studentId) {
+      throw new ForbiddenException('Not your attempt');
+    }
+
+    if (attempt.status !== QuizAttemptStatus.IN_PROGRESS) {
+      throw new BadRequestException('Attempt already completed');
+    }
+
+    const questions = attempt.quiz.questions;
+
+    let correctAnswers = 0;
+
+    // ✅ Validate all questions answered
+    if (dto.answers.length !== questions.length) {
+      throw new BadRequestException(
+        'You must answer all questions before submitting',
+      );
+    }
+
+    for (const answer of dto.answers) {
+      const question = questions.find((q) => q.id === answer.questionId);
+
+      if (!question) {
+        throw new BadRequestException(
+          `Invalid question ID: ${answer.questionId}`,
+        );
+      }
+
+      const selectedChoice = question.choices.find(
+        (c) => c.id === answer.selectedChoiceId,
+      );
+
+      if (!selectedChoice) {
+        throw new BadRequestException(
+          `Invalid choice for question ${question.id}`,
+        );
+      }
+
+      // ✅ Save answer
+      await this.prisma.studentAnswer.create({
+        data: {
+          attemptId,
+          questionId: question.id,
+          selectedChoiceId: selectedChoice.id,
+          isCorrect: selectedChoice.isCorrect,
+        },
+      });
+
+      if (selectedChoice.isCorrect) correctAnswers++;
+    }
+
+    const totalQuestions = questions.length;
+    const score = (correctAnswers / totalQuestions) * 100;
+    const passed = score >= attempt.quiz.passScore;
+
+    const updatedAttempt = await this.prisma.quizAttempt.update({
+      where: { id: attemptId },
+      data: {
+        status: QuizAttemptStatus.COMPLETED,
+        score,
+        correctAnswers,
+        percentage: score,
+        completedAt: new Date(),
+      },
+    });
+
+    // ✅ Update progress if passed
+    if (passed) {
+      await this.prisma.enrollment.update({
+        where: {
+          studentId_courseId: {
+            studentId,
+            courseId: attempt.quiz.section.course.id,
+          },
+        },
+        data: {
+          progress: {
+            increment: 10, // example logic
+          },
+        },
+      });
+    }
+
+    return {
+      success: true,
+      message: 'Quiz submitted successfully',
+      data: {
+        attemptId: updatedAttempt.id,
+        score,
+        passingScore: attempt.quiz.passScore,
+        passed,
+        totalQuestions,
+        correctAnswers,
+        completedAt: updatedAttempt.completedAt,
       },
     };
   }
