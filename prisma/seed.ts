@@ -601,7 +601,7 @@ async function main() {
 
   const calculusQuiz = await prisma.quiz.create({
     data: {
-      sectionId: calculusLessons[1].id, // Limits lesson
+      sectionId: calculusSections[0].id, // Limits lesson
       title: 'Limits Quiz',
       description: 'Test your understanding of limits in calculus',
       timeLimit: 30, // 30 minutes
@@ -612,7 +612,7 @@ async function main() {
 
   const physicsQuiz = await prisma.quiz.create({
     data: {
-      sectionId: physicsLessons[0].id, // Newton's Laws lesson
+      sectionId: physicsSections[0].id, // Newton's Laws lesson
       title: "Newton's Laws Quiz",
       description: "Test your knowledge of Newton's Laws of Motion",
       timeLimit: 20, // 20 minutes
