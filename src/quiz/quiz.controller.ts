@@ -1,6 +1,8 @@
 import {
   Body,
   Controller,
+  Get,
+  Param,
   Post,
   UploadedFile,
   UseGuards,
@@ -40,4 +42,19 @@ export class QuizController {
       data: result,
     };
   }
+
+
+  @UseGuards(JwtGuard)
+    @Get(':attemptId/results')
+  async getQuizResults(
+    @Param('attemptId') attemptId: string,
+    @GetUser('id') userId: string,
+  ) {
+    const results = await this.quizService.getQuizResults(attemptId, userId);
+    return {
+      success: true,
+      data: results,
+    };
+  }
 }
+

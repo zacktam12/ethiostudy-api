@@ -9,6 +9,7 @@ import { CreateQuizDto, QuizMode } from './dto/create-quiz.dto';
 import { QuestionType } from 'generated/prisma/enums';
 import * as mammoth from 'mammoth';
 import { CreateQuestionDto } from './dto/create-question.dto';
+import { QuizQuestionResultDto, QuizResultsDto } from './dto/quiz-result.dto';
 
 @Injectable()
 export class QuizService {
@@ -224,5 +225,51 @@ export class QuizService {
     }
 
     return questions;
+  }
+
+
+    async getQuizResults(attemptId: string, userId: string): Promise<QuizResultsDto> {
+    // Fetch attempt with answers and questions
+    const attempt = await this.prisma.quizAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        student: true,
+        answers: {
+          include: {
+            question: {
+              include: { choices: true }
+            },
+            selectedChoice: true
+          }
+        },
+        quiz: true
+      }
+    });
+
+    if (!attempt) throw new NotFoundException('Quiz attempt not found');
+    if (attempt.studentId !== userId) throw new ForbiddenException('You do not own this attempt');
+
+    const questions: QuizQuestionResultDto[] = attempt.answers.map((ans) => {
+      const correctChoice = ans.question.choices.find(c => c.isCorrect);
+      return {
+        question: ans.question.question,
+        userAnswer: ans.selectedChoice?.text,
+        correctAnswer: correctChoice?.text,
+        isCorrect: ans.isCorrect,
+      };
+    });
+
+    const completedAt = attempt.completedAt;
+    const timeTaken = completedAt ? (completedAt.getTime() - attempt.createdAt.getTime()) / 1000 : null;
+    const passed = attempt.quiz.passScore <= attempt.score;
+
+    return {
+      attemptId: attempt.id,
+      score: attempt.score,
+      passed,
+      timeTaken: timeTaken || undefined,
+      questions,
+      completedAt: attempt.completedAt ?? undefined
+    };
   }
 }
