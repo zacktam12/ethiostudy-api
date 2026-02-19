@@ -346,6 +346,7 @@ model Enrollment {
   course         Course           @relation(fields: [courseId], references: [id])
   payment        Payment? // No @relation here since Payment owns it
   lessonProgress LessonProgress[]
+  certificate Certificate?
 
   @@unique([studentId, courseId])
   @@map("enrollments")
@@ -424,3 +425,17 @@ model Notification {
 
   @@map("notifications")
 }
+
+
+// certificate 
+model Certificate {
+  id           String     @id @default(cuid())
+  enrollmentId String     @unique
+  filePath     String
+  createdAt    DateTime   @default(now())
+
+  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id])
+
+  @@map("certificates")
+}
+
