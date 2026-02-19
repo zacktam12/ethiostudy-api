@@ -17,6 +17,7 @@ import { ReviewCourseModule } from './publishcourse/reviewcourse.module';
 import { EnrollmentModule } from './enrollment/enrollment.module';
 import { ProgressModule } from './progress/progress.module';
 import { QuizModule } from './quiz/quiz.module';
+import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
 
 
 
@@ -44,6 +45,7 @@ import { QuizModule } from './quiz/quiz.module';
     EnrollmentModule,
     ProgressModule,
     QuizModule,
+    QuizeAttemptModule,
 
   ],
   providers: [

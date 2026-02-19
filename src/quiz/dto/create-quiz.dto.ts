@@ -20,7 +20,7 @@ export class CreateQuizDto {
   mode: QuizMode;
 
   @IsString()
-  lessonId: string;
+  sectionId: string;
 
   @IsString()
   title: string;
