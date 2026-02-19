@@ -21,6 +21,7 @@ import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
 
 
 
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -45,7 +46,7 @@ import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
     EnrollmentModule,
     ProgressModule,
     QuizModule,
-    QuizeAttemptModule,
+    QuizeAttemptModule
 
   ],
   providers: [
