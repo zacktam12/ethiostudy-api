@@ -1,5 +1,6 @@
 import {
   IsArray,
+  IsBoolean,
   IsEnum,
   IsNumber,
   IsOptional,
@@ -7,7 +8,7 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { CreateQuestionDto } from './create-question.dto';
 
 export enum QuizMode {
@@ -36,6 +37,14 @@ export class CreateQuizDto {
   @IsOptional()
   @IsNumber()
   passScore?: number;
+
+
+
+@Type(() => Boolean)
+@IsOptional()
+@IsBoolean()
+isPreview?: boolean;
+  
 
   @ValidateIf((o) => o.mode === QuizMode.MANUAL)
   @IsArray()
