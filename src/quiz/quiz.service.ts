@@ -19,9 +19,11 @@ export class QuizService {
     dto: CreateQuizDto,
     file: Express.Multer.File,
     userId: string,
+  
   ) {
     const { sectionId, title, description, timeLimit, passScore, mode } = dto;
-
+    const isPreview = dto.isPreview;
+    console.log(isPreview);
 
     const section = await this.prisma.section.findUnique({
       where: { id: sectionId },
@@ -43,14 +45,7 @@ export class QuizService {
       );
     }
 
-    // Prevent duplicate quiz per section (if rule is 1 quiz per section)
-    const existingQuiz = await this.prisma.quiz.findUnique({
-      where: { sectionId },
-    });
-
-    if (existingQuiz)
-      throw new BadRequestException('This section already has a quiz');
-
+ 
     let questions: CreateQuestionDto[] | undefined = dto.questions;
 
     // BULK MODE
@@ -68,6 +63,39 @@ export class QuizService {
     }
 
     this.validateQuestions(questions);
+
+
+      if (isPreview) {
+        return {
+          preview: true,
+          sectionId,
+          title,
+          description,
+          timeLimit,
+          passScore,
+          questionCount: questions.length,
+          questions: questions.map((q, index) => ({
+            order: index + 1,
+            question: q.question,
+            type: q.type,
+            explanation: q.explanation,
+            choices: q.choices.map((c, i) => ({
+              order: i + 1,
+              text: c.text,
+              isCorrect: c.isCorrect,
+            })),
+          })),
+        };
+      }
+
+         // Prevent duplicate quiz per section (if rule is 1 quiz per section)
+    const existingQuiz = await this.prisma.quiz.findUnique({
+      where: { sectionId },
+    });
+
+    if (existingQuiz)
+      throw new BadRequestException('This section already has a quiz');
+
 
     // TRANSACTION
     const quiz = await this.prisma.$transaction(async (tx) => {
