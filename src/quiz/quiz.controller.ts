@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Param,
+  Patch,
   Post,
   UploadedFile,
   UseGuards,
@@ -69,6 +70,21 @@ export class QuizController {
     return {
       success: true,
       data: results,
+    };
+  }
+
+  @Patch(':id/publish')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
+  async publishQuiz(
+    @Param('id') quizId: string,
+    @GetUser('id') userId: string,
+  ) {
+    const result = await this.quizService.publishQuiz(quizId, userId);
+    return {
+      success: true,
+      message: 'Quiz published successfully',
+      data: result,
     };
   }
 }

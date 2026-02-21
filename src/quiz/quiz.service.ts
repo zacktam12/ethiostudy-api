@@ -442,4 +442,41 @@ export class QuizService {
       completedAt: attempt.completedAt ?? undefined,
     };
   }
+
+  async publishQuiz(quizId: string, userId: string) {
+    const quiz = await this.prisma.quiz.findUnique({
+      where: { id: quizId },
+      include: {
+        section: {
+          include: { course: true },
+        },
+      },
+    });
+
+    if (!quiz) {
+      throw new NotFoundException('Quiz not found');
+    }
+
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (
+      !teacherProfile ||
+      teacherProfile.id !== quiz.section.course.teacherId
+    ) {
+      throw new ForbiddenException('You are not allowed to publish this quiz');
+    }
+
+    if (quiz.isPublished) {
+      throw new BadRequestException('Quiz is already published');
+    }
+
+    const updatedQuiz = await this.prisma.quiz.update({
+      where: { id: quizId },
+      data: { isPublished: true },
+    });
+
+    return updatedQuiz;
+  }
 }
