@@ -23,7 +23,7 @@ export class QuizService {
 
   async generateQuiz(dto: GenerateQuizDto, userId: string) {
     const {
-      lessonId,
+      sectionId,
       numQuestions,
       difficulty,
       questionType,
@@ -31,19 +31,18 @@ export class QuizService {
       passScore,
     } = dto;
 
-    // 1. Fetch lesson and verify ownership
-    const lesson = await this.prisma.lesson.findUnique({
-      where: { id: lessonId },
+    // 1. Fetch section and verify ownership
+    const section = await this.prisma.section.findUnique({
+      where: { id: sectionId },
       include: {
-        section: {
-          include: { course: true },
-        },
+        course: true,
+        lessons: true,
       },
     });
 
-    if (!lesson) throw new NotFoundException('Lesson not found');
+    if (!section) throw new NotFoundException('Section not found');
 
-    const course = lesson.section.course;
+    const course = section.course;
 
     const teacherProfile = await this.prisma.teacherProfile.findUnique({
       where: { userId },
@@ -57,25 +56,27 @@ export class QuizService {
 
     // Prevent duplicate quiz per section
     const existingQuiz = await this.prisma.quiz.findUnique({
-      where: { sectionId: lesson.sectionId },
+      where: { sectionId: section.id },
     });
 
     if (existingQuiz) {
       throw new BadRequestException('This section already has a quiz');
     }
 
-    // 2. Extract lesson content
-    // We'll use the lesson's article or description as content
-    let lessonContent = lesson.article || lesson.description || lesson.title;
-    if (!lessonContent || lessonContent.trim().length < 50) {
+    // 2. Extract section content from all its lessons
+    let sectionContent = section.lessons
+      .map((lesson) => lesson.article || lesson.description || lesson.title)
+      .join('\n\n');
+
+    if (!sectionContent || sectionContent.trim().length < 50) {
       throw new BadRequestException(
-        'Lesson content is too short to generate a quiz',
+        'Section content is too short to generate a quiz',
       );
     }
 
     // Truncate content to prevent exceeding AI token limits (approx 30,000 chars)
-    if (lessonContent.length > 30000) {
-      lessonContent = lessonContent.substring(0, 30000);
+    if (sectionContent.length > 30000) {
+      sectionContent = sectionContent.substring(0, 30000);
     }
 
     // 3. Call AI service with retry mechanism
@@ -86,7 +87,7 @@ export class QuizService {
     while (attempts < maxAttempts) {
       try {
         generatedQuestions = await this.aiService.generateQuiz(
-          lessonContent,
+          sectionContent,
           numQuestions,
           difficulty,
           questionType,
@@ -120,9 +121,9 @@ export class QuizService {
     const quiz = await this.prisma.$transaction(async (tx) => {
       const createdQuiz = await tx.quiz.create({
         data: {
-          sectionId: lesson.sectionId,
-          title: `Quiz for ${lesson.title}`,
-          description: `AI generated quiz for lesson: ${lesson.title}`,
+          sectionId: section.id,
+          title: `Quiz for ${section.title}`,
+          description: `AI generated quiz for section: ${section.title}`,
           timeLimit: timeLimit ?? numQuestions * 2, // Default to 2 minutes per question
           passScore: passScore ?? 70, // Default to 70%
         },
