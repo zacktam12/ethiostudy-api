@@ -8,6 +8,7 @@ import {
   ProgressStatus,
   QuestionType,
   NotificationType,
+  QuizAttemptStatus,
 } from '../generated/prisma/client';
 import * as argon2 from 'argon2';
 
@@ -29,6 +30,8 @@ async function main() {
   console.log('🧹 Clearing existing data...');
   await prisma.notification.deleteMany();
   await prisma.rating.deleteMany();
+  await prisma.certificate.deleteMany();
+  await prisma.payment.deleteMany();
   await prisma.lessonProgress.deleteMany();
   await prisma.studentAnswer.deleteMany();
   await prisma.quizAttempt.deleteMany();
@@ -37,12 +40,11 @@ async function main() {
   await prisma.quiz.deleteMany();
   await prisma.lessonResource.deleteMany();
   await prisma.lesson.deleteMany();
+  await prisma.enrollment.deleteMany();
   await prisma.section.deleteMany();
   await prisma.course.deleteMany();
   await prisma.category.deleteMany();
   await prisma.teacherVerification.deleteMany();
-  await prisma.payment.deleteMany();
-  await prisma.enrollment.deleteMany();
   await prisma.teacherProfile.deleteMany();
   await prisma.user.deleteMany();
 
@@ -601,7 +603,7 @@ async function main() {
 
   const calculusQuiz = await prisma.quiz.create({
     data: {
-      sectionId: calculusLessons[1].id, // Limits lesson
+      sectionId: calculusSections[0].id, // Limits lesson
       title: 'Limits Quiz',
       description: 'Test your understanding of limits in calculus',
       timeLimit: 30, // 30 minutes
@@ -612,7 +614,7 @@ async function main() {
 
   const physicsQuiz = await prisma.quiz.create({
     data: {
-      sectionId: physicsLessons[0].id, // Newton's Laws lesson
+      sectionId: physicsSections[0].id, // Newton's Laws lesson
       title: "Newton's Laws Quiz",
       description: "Test your knowledge of Newton's Laws of Motion",
       timeLimit: 20, // 20 minutes
@@ -849,6 +851,7 @@ async function main() {
       studentId: students[0].id,
       quizId: physicsQuiz.id,
       score: 8,
+      status: QuizAttemptStatus.COMPLETED,
       totalQuestions: 10,
       correctAnswers: 8,
       percentage: 80,
