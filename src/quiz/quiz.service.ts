@@ -21,7 +21,14 @@ export class QuizService {
   ) {}
 
   async generateQuiz(dto: GenerateQuizDto, userId: string) {
-    const { lessonId, numQuestions, difficulty, questionType, timeLimit, passScore } = dto;
+    const {
+      lessonId,
+      numQuestions,
+      difficulty,
+      questionType,
+      timeLimit,
+      passScore,
+    } = dto;
 
     // 1. Fetch lesson and verify ownership
     const lesson = await this.prisma.lesson.findUnique({
@@ -90,13 +97,16 @@ export class QuizService {
 
         // Validate generated questions
         this.validateQuestions(generatedQuestions);
-        
+
         // If we reach here, generation and validation succeeded
         break;
       } catch (error) {
         attempts++;
-        console.warn(`AI Quiz Generation attempt ${attempts} failed:`, error.message);
-        
+        console.warn(
+          `AI Quiz Generation attempt ${attempts} failed:`,
+          error.message,
+        );
+
         if (attempts >= maxAttempts) {
           throw new BadRequestException(
             'Failed to generate a valid quiz from AI after multiple attempts. Please try again.',

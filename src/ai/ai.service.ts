@@ -63,14 +63,14 @@ Ensure exactly one choice has "isCorrect": true for each question.
       // Robust JSON extraction: find the first '[' and last ']'
       const startIndex = responseText.indexOf('[');
       const endIndex = responseText.lastIndexOf(']');
-      
+
       if (startIndex === -1 || endIndex === -1) {
         throw new Error('AI response did not contain a valid JSON array');
       }
 
       const jsonString = responseText.substring(startIndex, endIndex + 1);
       const parsedQuiz = JSON.parse(jsonString);
-      
+
       return parsedQuiz;
     } catch (error) {
       console.error('Error generating quiz with AI:', error);
