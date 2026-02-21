@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -13,6 +14,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { QuizService } from './quiz.service';
 import { CreateQuizDto } from './dto/create-quiz.dto';
 import { GenerateQuizDto } from './dto/generate-quiz.dto';
+import { UpdateQuizDto } from './dto/update-quiz.dto';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -84,6 +86,22 @@ export class QuizController {
     return {
       success: true,
       message: 'Quiz published successfully',
+      data: result,
+    };
+  }
+
+  @Put(':id')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
+  async updateQuiz(
+    @Param('id') quizId: string,
+    @Body() dto: UpdateQuizDto,
+    @GetUser('id') userId: string,
+  ) {
+    const result = await this.quizService.updateQuiz(quizId, dto, userId);
+    return {
+      success: true,
+      message: 'Quiz updated successfully',
       data: result,
     };
   }

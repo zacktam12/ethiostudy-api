@@ -12,6 +12,7 @@ import { CreateQuestionDto } from './dto/create-question.dto';
 import { QuizQuestionResultDto, QuizResultsDto } from './dto/quiz-result.dto';
 import { AiService } from '../ai/ai.service';
 import { GenerateQuizDto } from './dto/generate-quiz.dto';
+import { UpdateQuizDto } from './dto/update-quiz.dto';
 
 @Injectable()
 export class QuizService {
@@ -478,5 +479,89 @@ export class QuizService {
     });
 
     return updatedQuiz;
+  }
+
+  async updateQuiz(quizId: string, dto: UpdateQuizDto, userId: string) {
+    const quiz = await this.prisma.quiz.findUnique({
+      where: { id: quizId },
+      include: {
+        section: {
+          include: { course: true },
+        },
+      },
+    });
+
+    if (!quiz) {
+      throw new NotFoundException('Quiz not found');
+    }
+
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (
+      !teacherProfile ||
+      teacherProfile.id !== quiz.section.course.teacherId
+    ) {
+      throw new ForbiddenException('You are not allowed to update this quiz');
+    }
+
+    if (dto.questions && dto.questions.length > 0) {
+      this.validateQuestions(dto.questions);
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // Update basic quiz details
+      const updatedQuiz = await tx.quiz.update({
+        where: { id: quizId },
+        data: {
+          title: dto.title,
+          description: dto.description,
+          timeLimit: dto.timeLimit,
+          passScore: dto.passScore,
+          isPublished: dto.isPublished,
+        },
+      });
+
+      // If questions are provided, replace all existing questions
+      if (dto.questions && dto.questions.length > 0) {
+        // Delete existing questions (choices will be deleted via cascade if configured,
+        // otherwise we delete choices first)
+        await tx.choice.deleteMany({
+          where: { question: { quizId } },
+        });
+        await tx.question.deleteMany({
+          where: { quizId },
+        });
+
+        // Create new questions
+        for (let i = 0; i < dto.questions.length; i++) {
+          const q = dto.questions[i];
+
+          const createdQuestion = await tx.question.create({
+            data: {
+              quizId: updatedQuiz.id,
+              question: q.question,
+              type: q.type,
+              explanation: q.explanation,
+              order: i + 1,
+            },
+          });
+
+          for (let j = 0; j < q.choices.length; j++) {
+            await tx.choice.create({
+              data: {
+                questionId: createdQuestion.id,
+                text: q.choices[j].text,
+                isCorrect: q.choices[j].isCorrect,
+                order: j + 1,
+              },
+            });
+          }
+        }
+      }
+
+      return updatedQuiz;
+    });
   }
 }
