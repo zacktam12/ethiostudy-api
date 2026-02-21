@@ -1,7 +1,7 @@
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
-   moduleFormat    = "cjs"
+  provider     = "prisma-client"
+  output       = "../generated/prisma"
+  moduleFormat = "cjs"
 }
 
 datasource db {
@@ -59,23 +59,22 @@ enum QuizAttemptStatus {
   COMPLETED
 }
 
-
 // ========== MODELS ==========
 
 // Identity & Access Management
 model User {
-  id          String   @id @default(cuid())
-  email       String   @unique
-  password    String
-  firstName   String
-  lastName    String
-  role        UserRole @default(STUDENT)
-  avatarUrl   String?
-  phoneNumber String?
-  bio         String?
+  id                 String   @id @default(cuid())
+  email              String   @unique
+  password           String
+  firstName          String
+  lastName           String
+  role               UserRole @default(STUDENT)
+  avatarUrl          String?
+  phoneNumber        String?
+  bio                String?
   hashedRefreshToken String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
 
   // Relations
   teacherProfile TeacherProfile?
@@ -175,15 +174,15 @@ model Course {
   enrollments Enrollment[]
   ratings     Rating[]
 
-  @@map("courses")
   // Indexes for performance optimization
   @@index([teacherId])
   @@index([categoryId])
-  @@index([status, createdAt])        // For "Newest" sort on published courses
+  @@index([status, createdAt]) // For "Newest" sort on published courses
   @@index([status, totalEnrollments]) // For "Popularity" sort
-  @@index([status, totalRating])      // For "Rating" sort
-  @@index([status, price])            // For Price sort and filtering
-  @@index([educationalLevel])         // For Level filtering
+  @@index([status, totalRating]) // For "Rating" sort
+  @@index([status, price]) // For Price sort and filtering
+  @@index([educationalLevel]) // For Level filtering
+  @@map("courses")
 }
 
 model Section {
@@ -197,7 +196,7 @@ model Section {
 
   // Relations
   course  Course   @relation(fields: [courseId], references: [id])
-  quiz             Quiz?
+  quiz    Quiz?
   lessons Lesson[]
 
   @@map("course_sections")
@@ -242,7 +241,7 @@ model LessonResource {
 // Assessment System
 model Quiz {
   id          String   @id @default(cuid())
-  sectionId    String   @unique
+  sectionId   String   @unique
   title       String
   description String?
   timeLimit   Int? // in minutes
@@ -252,7 +251,7 @@ model Quiz {
   updatedAt   DateTime @updatedAt
 
   // Relations
-  section    Section        @relation(fields: [sectionId], references: [id])
+  section   Section       @relation(fields: [sectionId], references: [id])
   questions Question[]
   attempts  QuizAttempt[]
 
@@ -293,7 +292,7 @@ model Choice {
 }
 
 model QuizAttempt {
-  id             String    @id @default(cuid())
+  id             String            @id @default(cuid())
   studentId      String
   quizId         String
   score          Float
@@ -303,7 +302,7 @@ model QuizAttempt {
   percentage     Float
   timeSpent      Int? // in seconds
   completedAt    DateTime?
-  createdAt      DateTime  @default(now())
+  createdAt      DateTime          @default(now())
 
   // Relations
   student User            @relation(fields: [studentId], references: [id])
@@ -346,7 +345,7 @@ model Enrollment {
   course         Course           @relation(fields: [courseId], references: [id])
   payment        Payment? // No @relation here since Payment owns it
   lessonProgress LessonProgress[]
-  certificate Certificate?
+  certificate    Certificate?
 
   @@unique([studentId, courseId])
   @@map("enrollments")
@@ -426,16 +425,14 @@ model Notification {
   @@map("notifications")
 }
 
-
 // certificate 
 model Certificate {
-  id           String     @id @default(cuid())
-  enrollmentId String     @unique
+  id           String   @id @default(cuid())
+  enrollmentId String   @unique
   filePath     String
-  createdAt    DateTime   @default(now())
+  createdAt    DateTime @default(now())
 
-  enrollment   Enrollment @relation(fields: [enrollmentId], references: [id])
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
 
   @@map("certificates")
 }
-

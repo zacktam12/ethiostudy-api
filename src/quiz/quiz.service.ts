@@ -10,16 +10,152 @@ import { QuestionType } from 'generated/prisma/enums';
 import * as mammoth from 'mammoth';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { QuizQuestionResultDto, QuizResultsDto } from './dto/quiz-result.dto';
+import { AiService } from '../ai/ai.service';
+import { GenerateQuizDto } from './dto/generate-quiz.dto';
 
 @Injectable()
 export class QuizService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly aiService: AiService,
+  ) {}
+
+  async generateQuiz(dto: GenerateQuizDto, userId: string) {
+    const { lessonId, numQuestions, difficulty, questionType, timeLimit, passScore } = dto;
+
+    // 1. Fetch lesson and verify ownership
+    const lesson = await this.prisma.lesson.findUnique({
+      where: { id: lessonId },
+      include: {
+        section: {
+          include: { course: true },
+        },
+      },
+    });
+
+    if (!lesson) throw new NotFoundException('Lesson not found');
+
+    const course = lesson.section.course;
+
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!teacherProfile || teacherProfile.id !== course.teacherId) {
+      throw new ForbiddenException(
+        'You are not allowed to generate quiz for this course',
+      );
+    }
+
+    // Prevent duplicate quiz per section
+    const existingQuiz = await this.prisma.quiz.findUnique({
+      where: { sectionId: lesson.sectionId },
+    });
+
+    if (existingQuiz) {
+      throw new BadRequestException('This section already has a quiz');
+    }
+
+    // 2. Extract lesson content
+    // We'll use the lesson's article or description as content
+    let lessonContent = lesson.article || lesson.description || lesson.title;
+    if (!lessonContent || lessonContent.trim().length < 50) {
+      throw new BadRequestException(
+        'Lesson content is too short to generate a quiz',
+      );
+    }
+
+    // Truncate content to prevent exceeding AI token limits (approx 30,000 chars)
+    if (lessonContent.length > 30000) {
+      lessonContent = lessonContent.substring(0, 30000);
+    }
+
+    // 3. Call AI service with retry mechanism
+    let generatedQuestions: CreateQuestionDto[] = [];
+    let attempts = 0;
+    const maxAttempts = 3;
+
+    while (attempts < maxAttempts) {
+      try {
+        generatedQuestions = await this.aiService.generateQuiz(
+          lessonContent,
+          numQuestions,
+          difficulty,
+          questionType,
+        );
+
+        if (!generatedQuestions || generatedQuestions.length === 0) {
+          throw new Error('AI returned empty questions array');
+        }
+
+        // Validate generated questions
+        this.validateQuestions(generatedQuestions);
+        
+        // If we reach here, generation and validation succeeded
+        break;
+      } catch (error) {
+        attempts++;
+        console.warn(`AI Quiz Generation attempt ${attempts} failed:`, error.message);
+        
+        if (attempts >= maxAttempts) {
+          throw new BadRequestException(
+            'Failed to generate a valid quiz from AI after multiple attempts. Please try again.',
+          );
+        }
+      }
+    }
+
+    // 4. Create quiz in database
+    const quiz = await this.prisma.$transaction(async (tx) => {
+      const createdQuiz = await tx.quiz.create({
+        data: {
+          sectionId: lesson.sectionId,
+          title: `Quiz for ${lesson.title}`,
+          description: `AI generated quiz for lesson: ${lesson.title}`,
+          timeLimit: timeLimit ?? numQuestions * 2, // Default to 2 minutes per question
+          passScore: passScore ?? 70, // Default to 70%
+        },
+      });
+
+      for (let i = 0; i < generatedQuestions.length; i++) {
+        const q = generatedQuestions[i];
+
+        const createdQuestion = await tx.question.create({
+          data: {
+            quizId: createdQuiz.id,
+            question: q.question,
+            type: q.type,
+            explanation: q.explanation,
+            order: i + 1,
+          },
+        });
+
+        for (let j = 0; j < q.choices.length; j++) {
+          await tx.choice.create({
+            data: {
+              questionId: createdQuestion.id,
+              text: q.choices[j].text,
+              isCorrect: q.choices[j].isCorrect,
+              order: j + 1,
+            },
+          });
+        }
+      }
+
+      return createdQuiz;
+    });
+
+    // 5. Return generated quiz
+    return {
+      quizId: quiz.id,
+      questions: generatedQuestions,
+    };
+  }
 
   async createQuiz(
     dto: CreateQuizDto,
     file: Express.Multer.File,
     userId: string,
-  
   ) {
     const { sectionId, title, description, timeLimit, passScore, mode } = dto;
     const isPreview = dto.isPreview;
@@ -45,7 +181,6 @@ export class QuizService {
       );
     }
 
- 
     let questions: CreateQuestionDto[] | undefined = dto.questions;
 
     // BULK MODE
@@ -57,45 +192,41 @@ export class QuizService {
     }
 
     if (!questions || questions.length === 0) {
-      throw new BadRequestException(
-        'Quiz must contain at least one question',
-      );
+      throw new BadRequestException('Quiz must contain at least one question');
     }
 
     this.validateQuestions(questions);
 
-
-      if (isPreview) {
-        return {
-          preview: true,
-          sectionId,
-          title,
-          description,
-          timeLimit,
-          passScore,
-          questionCount: questions.length,
-          questions: questions.map((q, index) => ({
-            order: index + 1,
-            question: q.question,
-            type: q.type,
-            explanation: q.explanation,
-            choices: q.choices.map((c, i) => ({
-              order: i + 1,
-              text: c.text,
-              isCorrect: c.isCorrect,
-            })),
+    if (isPreview) {
+      return {
+        preview: true,
+        sectionId,
+        title,
+        description,
+        timeLimit,
+        passScore,
+        questionCount: questions.length,
+        questions: questions.map((q, index) => ({
+          order: index + 1,
+          question: q.question,
+          type: q.type,
+          explanation: q.explanation,
+          choices: q.choices.map((c, i) => ({
+            order: i + 1,
+            text: c.text,
+            isCorrect: c.isCorrect,
           })),
-        };
-      }
+        })),
+      };
+    }
 
-         // Prevent duplicate quiz per section (if rule is 1 quiz per section)
+    // Prevent duplicate quiz per section (if rule is 1 quiz per section)
     const existingQuiz = await this.prisma.quiz.findUnique({
       where: { sectionId },
     });
 
     if (existingQuiz)
       throw new BadRequestException('This section already has a quiz');
-
 
     // TRANSACTION
     const quiz = await this.prisma.$transaction(async (tx) => {
@@ -145,7 +276,6 @@ export class QuizService {
       createdAt: quiz.createdAt,
     };
   }
-
 
   //  QUESTION VALIDATION
   private validateQuestions(questions: CreateQuestionDto[]) {
@@ -226,10 +356,7 @@ export class QuizService {
 
       // Explanation detection
       else if (/^Explanation:/i.test(line) && currentQuestion) {
-        currentQuestion.explanation = line.replace(
-          /^Explanation:\s*/i,
-          '',
-        );
+        currentQuestion.explanation = line.replace(/^Explanation:\s*/i, '');
       }
     }
 
@@ -255,8 +382,10 @@ export class QuizService {
     return questions;
   }
 
-
-    async getQuizResults(attemptId: string, userId: string): Promise<QuizResultsDto> {
+  async getQuizResults(
+    attemptId: string,
+    userId: string,
+  ): Promise<QuizResultsDto> {
     // Fetch attempt with answers and questions
     const attempt = await this.prisma.quizAttempt.findUnique({
       where: { id: attemptId },
@@ -265,20 +394,21 @@ export class QuizService {
         answers: {
           include: {
             question: {
-              include: { choices: true }
+              include: { choices: true },
             },
-            selectedChoice: true
-          }
+            selectedChoice: true,
+          },
         },
-        quiz: true
-      }
+        quiz: true,
+      },
     });
 
     if (!attempt) throw new NotFoundException('Quiz attempt not found');
-    if (attempt.studentId !== userId) throw new ForbiddenException('You do not own this attempt');
+    if (attempt.studentId !== userId)
+      throw new ForbiddenException('You do not own this attempt');
 
     const questions: QuizQuestionResultDto[] = attempt.answers.map((ans) => {
-      const correctChoice = ans.question.choices.find(c => c.isCorrect);
+      const correctChoice = ans.question.choices.find((c) => c.isCorrect);
       return {
         question: ans.question.question,
         userAnswer: ans.selectedChoice?.text,
@@ -288,7 +418,9 @@ export class QuizService {
     });
 
     const completedAt = attempt.completedAt;
-    const timeTaken = completedAt ? (completedAt.getTime() - attempt.createdAt.getTime()) / 1000 : null;
+    const timeTaken = completedAt
+      ? (completedAt.getTime() - attempt.createdAt.getTime()) / 1000
+      : null;
     const passed = attempt.quiz.passScore <= attempt.score;
 
     return {
@@ -297,7 +429,7 @@ export class QuizService {
       passed,
       timeTaken: timeTaken || undefined,
       questions,
-      completedAt: attempt.completedAt ?? undefined
+      completedAt: attempt.completedAt ?? undefined,
     };
   }
 }

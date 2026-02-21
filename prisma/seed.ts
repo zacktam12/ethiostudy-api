@@ -8,6 +8,7 @@ import {
   ProgressStatus,
   QuestionType,
   NotificationType,
+  QuizAttemptStatus,
 } from '../generated/prisma/client';
 import * as argon2 from 'argon2';
 
@@ -29,6 +30,8 @@ async function main() {
   console.log('🧹 Clearing existing data...');
   await prisma.notification.deleteMany();
   await prisma.rating.deleteMany();
+  await prisma.certificate.deleteMany();
+  await prisma.payment.deleteMany();
   await prisma.lessonProgress.deleteMany();
   await prisma.studentAnswer.deleteMany();
   await prisma.quizAttempt.deleteMany();
@@ -37,12 +40,11 @@ async function main() {
   await prisma.quiz.deleteMany();
   await prisma.lessonResource.deleteMany();
   await prisma.lesson.deleteMany();
+  await prisma.enrollment.deleteMany();
   await prisma.section.deleteMany();
   await prisma.course.deleteMany();
   await prisma.category.deleteMany();
   await prisma.teacherVerification.deleteMany();
-  await prisma.payment.deleteMany();
-  await prisma.enrollment.deleteMany();
   await prisma.teacherProfile.deleteMany();
   await prisma.user.deleteMany();
 
@@ -849,6 +851,7 @@ async function main() {
       studentId: students[0].id,
       quizId: physicsQuiz.id,
       score: 8,
+      status: QuizAttemptStatus.COMPLETED,
       totalQuestions: 10,
       correctAnswers: 8,
       percentage: 80,

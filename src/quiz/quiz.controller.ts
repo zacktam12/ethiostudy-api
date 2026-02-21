@@ -11,6 +11,7 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { QuizService } from './quiz.service';
 import { CreateQuizDto } from './dto/create-quiz.dto';
+import { GenerateQuizDto } from './dto/generate-quiz.dto';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -24,6 +25,22 @@ import { GetUser } from 'src/auth/decorators/get-user.decorators';
 export class QuizController {
   constructor(private readonly quizService: QuizService) {}
 
+  @Post('generate')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
+  async generateQuiz(
+    @Body() dto: GenerateQuizDto,
+    @GetUser('id') userId: string,
+  ) {
+    const result = await this.quizService.generateQuiz(dto, userId);
+
+    return {
+      success: true,
+      message: 'Quiz generated successfully',
+      data: result,
+    };
+  }
+
   @Post()
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
@@ -31,8 +48,7 @@ export class QuizController {
   async createQuiz(
     @Body() dto: CreateQuizDto,
     @UploadedFile() file: Express.Multer.File,
-    @GetUser('id') id: string
-
+    @GetUser('id') id: string,
   ) {
     const result = await this.quizService.createQuiz(dto, file, id);
 
@@ -43,9 +59,8 @@ export class QuizController {
     };
   }
 
-
   @UseGuards(JwtGuard)
-    @Get(':attemptId/results')
+  @Get(':attemptId/results')
   async getQuizResults(
     @Param('attemptId') attemptId: string,
     @GetUser('id') userId: string,
@@ -57,4 +72,3 @@ export class QuizController {
     };
   }
 }
-
