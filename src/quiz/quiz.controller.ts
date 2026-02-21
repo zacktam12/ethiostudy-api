@@ -38,14 +38,16 @@ export class QuizController {
   @Post('generate')
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
-  @ApiOperation({ summary: 'Generate a quiz using AI based on lesson content' })
+  @ApiOperation({
+    summary: 'Generate a quiz using AI based on section content',
+  })
   @ApiResponse({ status: 201, description: 'Quiz generated successfully' })
   @ApiResponse({
     status: 400,
     description: 'Bad request or AI generation failed',
   })
   @ApiResponse({ status: 403, description: 'Forbidden - Not the course owner' })
-  @ApiResponse({ status: 404, description: 'Lesson not found' })
+  @ApiResponse({ status: 404, description: 'Section not found' })
   async generateQuiz(
     @Body() dto: GenerateQuizDto,
     @GetUser('id') userId: string,
