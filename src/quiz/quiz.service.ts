@@ -105,7 +105,7 @@ export class QuizService {
         attempts++;
         console.warn(
           `AI Quiz Generation attempt ${attempts} failed:`,
-          error.message,
+          (error as Error).message,
         );
 
         if (attempts >= maxAttempts) {

@@ -11,6 +11,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiOperation,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import { QuizService } from './quiz.service';
 import { CreateQuizDto } from './dto/create-quiz.dto';
 import { GenerateQuizDto } from './dto/generate-quiz.dto';
@@ -21,9 +28,9 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { UserRole } from 'generated/prisma/enums';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
-// import { UserRole } from '@prisma/client';
-// import { CurrentUser } from '../auth/decorators/current-user.decorator';
 
+@ApiTags('Quizzes')
+@ApiBearerAuth()
 @Controller('quizzes')
 export class QuizController {
   constructor(private readonly quizService: QuizService) {}
@@ -31,6 +38,14 @@ export class QuizController {
   @Post('generate')
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
+  @ApiOperation({ summary: 'Generate a quiz using AI based on lesson content' })
+  @ApiResponse({ status: 201, description: 'Quiz generated successfully' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad request or AI generation failed',
+  })
+  @ApiResponse({ status: 403, description: 'Forbidden - Not the course owner' })
+  @ApiResponse({ status: 404, description: 'Lesson not found' })
   async generateQuiz(
     @Body() dto: GenerateQuizDto,
     @GetUser('id') userId: string,
@@ -48,6 +63,9 @@ export class QuizController {
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
   @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data', 'application/json')
+  @ApiOperation({ summary: 'Create a quiz manually or via bulk upload' })
+  @ApiResponse({ status: 201, description: 'Quiz created successfully' })
   async createQuiz(
     @Body() dto: CreateQuizDto,
     @UploadedFile() file: Express.Multer.File,
@@ -64,6 +82,8 @@ export class QuizController {
 
   @UseGuards(JwtGuard)
   @Get(':attemptId/results')
+  @ApiOperation({ summary: 'Get results for a specific quiz attempt' })
+  @ApiResponse({ status: 200, description: 'Results retrieved successfully' })
   async getQuizResults(
     @Param('attemptId') attemptId: string,
     @GetUser('id') userId: string,
@@ -78,6 +98,10 @@ export class QuizController {
   @Patch(':id/publish')
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
+  @ApiOperation({
+    summary: 'Publish a draft quiz to make it visible to students',
+  })
+  @ApiResponse({ status: 200, description: 'Quiz published successfully' })
   async publishQuiz(
     @Param('id') quizId: string,
     @GetUser('id') userId: string,
@@ -93,6 +117,8 @@ export class QuizController {
   @Put(':id')
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
+  @ApiOperation({ summary: 'Update a quiz and its questions' })
+  @ApiResponse({ status: 200, description: 'Quiz updated successfully' })
   async updateQuiz(
     @Param('id') quizId: string,
     @Body() dto: UpdateQuizDto,
