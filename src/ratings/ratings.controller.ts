@@ -1,15 +1,18 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import { RatingsService } from './ratings.service';
 import { CreateRatingDto } from './dto/create-rating.dto';
+import { UpdateRatingDto } from './dto/update-rating.dto';
 import { GetRatingsDto } from './dto/get-ratings.dto';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
@@ -20,11 +23,11 @@ import { GetUser } from '../auth/decorators/get-user.decorators';
 
 @ApiTags('Ratings')
 @ApiBearerAuth()
-@Controller('courses/:courseId/ratings')
+@Controller()
 export class RatingsController {
   constructor(private readonly ratingsService: RatingsService) {}
 
-  @Post()
+  @Post('courses/:courseId/ratings')
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.STUDENT)
   async createRating(
@@ -45,7 +48,7 @@ export class RatingsController {
     };
   }
 
-  @Get()
+  @Get('courses/:courseId/ratings')
   async getCourseRatings(
     @Param('courseId') courseId: string,
     @Query() dto: GetRatingsDto,
@@ -54,6 +57,42 @@ export class RatingsController {
     return {
       success: true,
       data,
+    };
+  }
+
+  @Put('ratings/:ratingId')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.STUDENT)
+  async updateRating(
+    @Param('ratingId') ratingId: string,
+    @Body() updateRatingDto: UpdateRatingDto,
+    @GetUser('id') userId: string,
+  ) {
+    const rating = await this.ratingsService.updateRating(
+      ratingId,
+      userId,
+      updateRatingDto,
+    );
+
+    return {
+      success: true,
+      message: 'Rating updated successfully',
+      data: rating,
+    };
+  }
+
+  @Delete('ratings/:ratingId')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.STUDENT)
+  async deleteRating(
+    @Param('ratingId') ratingId: string,
+    @GetUser('id') userId: string,
+  ) {
+    await this.ratingsService.deleteRating(ratingId, userId);
+
+    return {
+      success: true,
+      message: 'Rating deleted successfully',
     };
   }
 }

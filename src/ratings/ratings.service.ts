@@ -8,6 +8,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRatingDto } from './dto/create-rating.dto';
 import { GetRatingsDto, SortRating } from './dto/get-ratings.dto';
+import { UpdateRatingDto } from './dto/update-rating.dto';
 
 @Injectable()
 export class RatingsService {
@@ -189,6 +190,67 @@ export class RatingsService {
     };
   }
 
+  async updateRating(
+    ratingId: string,
+    userId: string,
+    updateRatingDto: UpdateRatingDto,
+  ) {
+    const { rating, comment } = updateRatingDto;
+
+    const existingRating = await this.prisma.rating.findUnique({
+      where: { id: ratingId },
+    });
+
+    if (!existingRating) {
+      throw new NotFoundException('Rating not found');
+    }
+
+    if (existingRating.studentId !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to update this rating',
+      );
+    }
+
+    const updatedRating = await this.prisma.rating.update({
+      where: { id: ratingId },
+      data: {
+        ratingValue: rating,
+        comment,
+      },
+    });
+
+    await this.updateCourseRating(existingRating.courseId);
+
+    return {
+      id: updatedRating.id,
+      rating: updatedRating.ratingValue,
+      comment: updatedRating.comment,
+      updatedAt: updatedRating.updatedAt,
+    };
+  }
+
+  async deleteRating(ratingId: string, userId: string) {
+    const existingRating = await this.prisma.rating.findUnique({
+      where: { id: ratingId },
+    });
+
+    if (!existingRating) {
+      throw new NotFoundException('Rating not found');
+    }
+
+    if (existingRating.studentId !== userId) {
+      throw new ForbiddenException(
+        'You are not authorized to delete this rating',
+      );
+    }
+
+    await this.prisma.rating.delete({
+      where: { id: ratingId },
+    });
+
+    await this.updateCourseRating(existingRating.courseId);
+  }
+
   private async updateCourseRating(courseId: string) {
     // Calculate new average
     const aggregate = await this.prisma.rating.aggregate({
@@ -209,7 +271,7 @@ export class RatingsService {
       where: { id: courseId },
       data: {
         totalRating: averageRating,
-        totalReviews: totalReviews,
+        totalReviews: totalReviews, // Ensure totalReviews is part of your schema if you added it
       },
     });
   }
