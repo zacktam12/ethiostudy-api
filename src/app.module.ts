@@ -21,6 +21,7 @@ import { QuizModule } from './quiz/quiz.module';
 import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
 import { CertificateModule } from './certificate/certificate.module';
 import { AiModule } from './ai/ai.module';
+import { RatingsModule } from './ratings/ratings.module';
 
 @Module({
   imports: [
@@ -50,6 +51,7 @@ import { AiModule } from './ai/ai.module';
     QuizeAttemptModule,
     CertificateModule,
     AiModule,
+    RatingsModule,
   ],
   providers: [
     {
