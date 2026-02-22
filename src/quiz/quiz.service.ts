@@ -82,7 +82,7 @@ export class QuizService {
     // 2. Extract content (either from file or from section lessons)
     let sectionContent = '';
 
-    if (file) {
+    if (file && file.size > 0) {
       if (
         file.mimetype ===
         'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
