@@ -40,10 +40,7 @@ export class CreateQuizDto {
 
 
 
-@Type(() => Boolean)
-@IsOptional()
-@IsBoolean()
-isPreview?: boolean;
+
   
 
   @ValidateIf((o) => o.mode === QuizMode.MANUAL)
