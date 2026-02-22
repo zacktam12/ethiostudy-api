@@ -8,6 +8,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateQuizDto, QuizMode } from './dto/create-quiz.dto';
 import { QuestionType } from 'generated/prisma/enums';
 import * as mammoth from 'mammoth';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const pdfParse = require('pdf-parse');
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { QuizQuestionResultDto, QuizResultsDto } from './dto/quiz-result.dto';
 import { AiService } from '../ai/ai.service';
@@ -21,7 +23,11 @@ export class QuizService {
     private readonly aiService: AiService,
   ) {}
 
-  async generateQuiz(dto: GenerateQuizDto, userId: string) {
+  async generateQuiz(
+    dto: GenerateQuizDto,
+    userId: string,
+    file?: Express.Multer.File,
+  ) {
     const {
       sectionId,
       numQuestions,
@@ -63,14 +69,35 @@ export class QuizService {
       throw new BadRequestException('This section already has a quiz');
     }
 
-    // 2. Extract section content from all its lessons
-    let sectionContent = section.lessons
-      .map((lesson) => lesson.article || lesson.description || lesson.title)
-      .join('\n\n');
+    // 2. Extract content (either from file or from section lessons)
+    let sectionContent = '';
+
+    if (file) {
+      if (
+        file.mimetype ===
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ) {
+        const result = await mammoth.extractRawText({ buffer: file.buffer });
+        sectionContent = result.value;
+      } else if (file.mimetype === 'application/pdf') {
+        const result = await pdfParse(file.buffer);
+        sectionContent = result.text;
+      } else if (file.mimetype === 'text/plain') {
+        sectionContent = file.buffer.toString('utf-8');
+      } else {
+        throw new BadRequestException(
+          'Unsupported file type. Please upload a DOCX, PDF, or TXT file.',
+        );
+      }
+    } else {
+      sectionContent = section.lessons
+        .map((lesson) => lesson.article || lesson.description || lesson.title)
+        .join('\n\n');
+    }
 
     if (!sectionContent || sectionContent.trim().length < 50) {
       throw new BadRequestException(
-        'Section content is too short to generate a quiz',
+        'Content is too short to generate a quiz. Please provide more content or upload a valid file.',
       );
     }
 
