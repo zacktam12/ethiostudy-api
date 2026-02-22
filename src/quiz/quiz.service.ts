@@ -300,6 +300,16 @@ export class QuizService {
       title: quiz.title,
       questionCount: questions.length,
       createdAt: quiz.createdAt,
+      questions: questions.map((q, index) => ({
+        question: q.question,
+        type: q.type,
+        explanation: q.explanation,
+        choices: q.choices.map((c) => ({
+          text: c.text,
+          isCorrect: c.isCorrect,
+        })),
+        
+      })),
     };
   }
 
