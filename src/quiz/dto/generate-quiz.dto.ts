@@ -71,4 +71,12 @@ export class GenerateQuizDto {
   @Min(1)
   @Max(100)
   passScore?: number;
+
+  @ApiPropertyOptional({
+    type: 'string',
+    format: 'binary',
+    description:
+      'Optional file (DOCX, PDF, TXT) to generate the quiz from. If not provided, the section content will be used.',
+  })
+  file?: any;
 }

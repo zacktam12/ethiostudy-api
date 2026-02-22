@@ -38,8 +38,11 @@ export class QuizController {
   @Post('generate')
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
   @ApiOperation({
-    summary: 'Generate a quiz using AI based on section content',
+    summary:
+      'Generate a quiz using AI based on section content or an uploaded file',
   })
   @ApiResponse({ status: 201, description: 'Quiz generated successfully' })
   @ApiResponse({
@@ -50,9 +53,10 @@ export class QuizController {
   @ApiResponse({ status: 404, description: 'Section not found' })
   async generateQuiz(
     @Body() dto: GenerateQuizDto,
+    @UploadedFile() file: Express.Multer.File,
     @GetUser('id') userId: string,
   ) {
-    const result = await this.quizService.generateQuiz(dto, userId);
+    const result = await this.quizService.generateQuiz(dto, userId, file);
 
     return {
       success: true,
