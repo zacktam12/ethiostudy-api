@@ -9,7 +9,7 @@ import { CreateQuizDto, QuizMode } from './dto/create-quiz.dto';
 import { QuestionType } from 'generated/prisma/enums';
 import * as mammoth from 'mammoth';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const pdfParse = require('pdf-parse');
+const { PDFParse } = require('pdf-parse');
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { QuizQuestionResultDto, QuizResultsDto } from './dto/quiz-result.dto';
 import { AiService } from '../ai/ai.service';
@@ -66,7 +66,17 @@ export class QuizService {
     });
 
     if (existingQuiz) {
-      throw new BadRequestException('This section already has a quiz');
+      // If a quiz already exists, we will delete it and its questions/choices
+      // to allow the teacher to override it with the newly generated one.
+      await this.prisma.choice.deleteMany({
+        where: { question: { quizId: existingQuiz.id } },
+      });
+      await this.prisma.question.deleteMany({
+        where: { quizId: existingQuiz.id },
+      });
+      await this.prisma.quiz.delete({
+        where: { id: existingQuiz.id },
+      });
     }
 
     // 2. Extract content (either from file or from section lessons)
@@ -80,7 +90,8 @@ export class QuizService {
         const result = await mammoth.extractRawText({ buffer: file.buffer });
         sectionContent = result.value;
       } else if (file.mimetype === 'application/pdf') {
-        const result = await pdfParse(file.buffer);
+        const pdf = new PDFParse({ data: file.buffer });
+        const result = await pdf.getText();
         sectionContent = result.text;
       } else if (file.mimetype === 'text/plain') {
         sectionContent = file.buffer.toString('utf-8');
