@@ -20,8 +20,8 @@ import { ProgressModule } from './progress/progress.module';
 import { QuizModule } from './quiz/quiz.module';
 import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
 import { CertificateModule } from './certificate/certificate.module';
-
-
+import { AiModule } from './ai/ai.module';
+import { RatingsModule } from './ratings/ratings.module';
 
 @Module({
   imports: [
@@ -49,8 +49,9 @@ import { CertificateModule } from './certificate/certificate.module';
     ProgressModule,
     QuizModule,
     QuizeAttemptModule,
-    CertificateModule
-
+    CertificateModule,
+    AiModule,
+    RatingsModule,
   ],
   providers: [
     {
