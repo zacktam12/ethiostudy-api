@@ -23,6 +23,7 @@ import { CertificateModule } from './certificate/certificate.module';
 import { AiModule } from './ai/ai.module';
 import { RatingsModule } from './ratings/ratings.module';
 import { AdminModule } from './admin/admin.module';
+import { SearchModule } from './search/search.module';
 
 @Module({
   imports: [
@@ -54,6 +55,7 @@ import { AdminModule } from './admin/admin.module';
     AiModule,
     RatingsModule,
     AdminModule,
+    SearchModule,
   ],
   providers: [
     {
