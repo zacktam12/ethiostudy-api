@@ -78,6 +78,11 @@ export class CreateQuizDto {
     description: 'Array of questions (required if mode is MANUAL)',
     type: [CreateQuestionDto],
   })
+
+
+
+  
+
   @ValidateIf((o) => o.mode === QuizMode.MANUAL)
   @IsArray()
   @ValidateNested({ each: true })

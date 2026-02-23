@@ -8,6 +8,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateQuizDto, QuizMode } from './dto/create-quiz.dto';
 import { QuestionType } from 'generated/prisma/enums';
 import * as mammoth from 'mammoth';
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { PDFParse } = require('pdf-parse');
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { QuizQuestionResultDto, QuizResultsDto } from './dto/quiz-result.dto';
 import { AiService } from '../ai/ai.service';
@@ -21,9 +23,13 @@ export class QuizService {
     private readonly aiService: AiService,
   ) {}
 
-  async generateQuiz(dto: GenerateQuizDto, userId: string) {
+  async generateQuiz(
+    dto: GenerateQuizDto,
+    userId: string,
+    file?: Express.Multer.File,
+  ) {
     const {
-      lessonId,
+      sectionId,
       numQuestions,
       difficulty,
       questionType,
@@ -31,19 +37,18 @@ export class QuizService {
       passScore,
     } = dto;
 
-    // 1. Fetch lesson and verify ownership
-    const lesson = await this.prisma.lesson.findUnique({
-      where: { id: lessonId },
+    // 1. Fetch section and verify ownership
+    const section = await this.prisma.section.findUnique({
+      where: { id: sectionId },
       include: {
-        section: {
-          include: { course: true },
-        },
+        course: true,
+        lessons: true,
       },
     });
 
-    if (!lesson) throw new NotFoundException('Lesson not found');
+    if (!section) throw new NotFoundException('Section not found');
 
-    const course = lesson.section.course;
+    const course = section.course;
 
     const teacherProfile = await this.prisma.teacherProfile.findUnique({
       where: { userId },
@@ -57,25 +62,59 @@ export class QuizService {
 
     // Prevent duplicate quiz per section
     const existingQuiz = await this.prisma.quiz.findUnique({
-      where: { sectionId: lesson.sectionId },
+      where: { sectionId: section.id },
     });
 
     if (existingQuiz) {
-      throw new BadRequestException('This section already has a quiz');
+      // If a quiz already exists, we will delete it and its questions/choices
+      // to allow the teacher to override it with the newly generated one.
+      await this.prisma.choice.deleteMany({
+        where: { question: { quizId: existingQuiz.id } },
+      });
+      await this.prisma.question.deleteMany({
+        where: { quizId: existingQuiz.id },
+      });
+      await this.prisma.quiz.delete({
+        where: { id: existingQuiz.id },
+      });
     }
 
-    // 2. Extract lesson content
-    // We'll use the lesson's article or description as content
-    let lessonContent = lesson.article || lesson.description || lesson.title;
-    if (!lessonContent || lessonContent.trim().length < 50) {
+    // 2. Extract content (either from file or from section lessons)
+    let sectionContent = '';
+
+    if (file && file.size > 0) {
+      if (
+        file.mimetype ===
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+      ) {
+        const result = await mammoth.extractRawText({ buffer: file.buffer });
+        sectionContent = result.value;
+      } else if (file.mimetype === 'application/pdf') {
+        const pdf = new PDFParse({ data: file.buffer });
+        const result = await pdf.getText();
+        sectionContent = result.text;
+      } else if (file.mimetype === 'text/plain') {
+        sectionContent = file.buffer.toString('utf-8');
+      } else {
+        throw new BadRequestException(
+          'Unsupported file type. Please upload a DOCX, PDF, or TXT file.',
+        );
+      }
+    } else {
+      sectionContent = section.lessons
+        .map((lesson) => lesson.article || lesson.description || lesson.title)
+        .join('\n\n');
+    }
+
+    if (!sectionContent || sectionContent.trim().length < 50) {
       throw new BadRequestException(
-        'Lesson content is too short to generate a quiz',
+        'Content is too short to generate a quiz. Please provide more content or upload a valid file.',
       );
     }
 
     // Truncate content to prevent exceeding AI token limits (approx 30,000 chars)
-    if (lessonContent.length > 30000) {
-      lessonContent = lessonContent.substring(0, 30000);
+    if (sectionContent.length > 30000) {
+      sectionContent = sectionContent.substring(0, 30000);
     }
 
     // 3. Call AI service with retry mechanism
@@ -86,7 +125,7 @@ export class QuizService {
     while (attempts < maxAttempts) {
       try {
         generatedQuestions = await this.aiService.generateQuiz(
-          lessonContent,
+          sectionContent,
           numQuestions,
           difficulty,
           questionType,
@@ -120,9 +159,9 @@ export class QuizService {
     const quiz = await this.prisma.$transaction(async (tx) => {
       const createdQuiz = await tx.quiz.create({
         data: {
-          sectionId: lesson.sectionId,
-          title: `Quiz for ${lesson.title}`,
-          description: `AI generated quiz for lesson: ${lesson.title}`,
+          sectionId: section.id,
+          title: `Quiz for ${section.title}`,
+          description: `AI generated quiz for section: ${section.title}`,
           timeLimit: timeLimit ?? numQuestions * 2, // Default to 2 minutes per question
           passScore: passScore ?? 70, // Default to 70%
         },
@@ -169,8 +208,6 @@ export class QuizService {
     userId: string,
   ) {
     const { sectionId, title, description, timeLimit, passScore, mode } = dto;
-    const isPreview = dto.isPreview;
-    console.log(isPreview);
 
     const section = await this.prisma.section.findUnique({
       where: { id: sectionId },
@@ -207,29 +244,7 @@ export class QuizService {
     }
 
     this.validateQuestions(questions);
-
-    if (isPreview) {
-      return {
-        preview: true,
-        sectionId,
-        title,
-        description,
-        timeLimit,
-        passScore,
-        questionCount: questions.length,
-        questions: questions.map((q, index) => ({
-          order: index + 1,
-          question: q.question,
-          type: q.type,
-          explanation: q.explanation,
-          choices: q.choices.map((c, i) => ({
-            order: i + 1,
-            text: c.text,
-            isCorrect: c.isCorrect,
-          })),
-        })),
-      };
-    }
+         // Prevent duplicate quiz per section (if rule is 1 quiz per section)
 
     // Prevent duplicate quiz per section (if rule is 1 quiz per section)
     const existingQuiz = await this.prisma.quiz.findUnique({
@@ -285,6 +300,16 @@ export class QuizService {
       title: quiz.title,
       questionCount: questions.length,
       createdAt: quiz.createdAt,
+      questions: questions.map((q, index) => ({
+        question: q.question,
+        type: q.type,
+        explanation: q.explanation,
+        choices: q.choices.map((c) => ({
+          text: c.text,
+          isCorrect: c.isCorrect,
+        })),
+        
+      })),
     };
   }
 

@@ -16,7 +16,7 @@ export class AiService {
   }
 
   async generateQuiz(
-    lessonContent: string,
+    sectionContent: string,
     numQuestions: number,
     difficulty: string,
     questionType: QuestionType,
@@ -27,11 +27,11 @@ export class AiService {
       });
 
       const prompt = `
-You are an expert educational content creator. Generate a quiz based on the following lesson content.
+You are an expert educational content creator. Generate a quiz based on the following section content.
 
-Lesson Content:
+Section Content:
 """
-${lessonContent}
+${sectionContent}
 """
 
 Requirements:
