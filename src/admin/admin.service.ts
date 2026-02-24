@@ -4,11 +4,11 @@ import { PendingVerificationsQueryDto } from './dto/pending-varifications-query.
 import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
 import { UserRole, VerificationStatus } from '../../generated/prisma/client';
 import { CourseStatus } from '../../generated/prisma/enums';
-
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly notificationsService: NotificationsService) {}
 
   async getPendingVerifications(query: PendingVerificationsQueryDto) {
     const { page = 1, limit = 20, sortBy, order, search } = query;
@@ -125,22 +125,16 @@ export class AdminService {
         },
       });
 
-  // Create Notification
-      await tx.notification.create({
-        data: {
-          userId: verification.teacher.userId,
-          title: 'Verification Approved',
-          message: 'Your teacher account has been approved.',
-          type: 'VERIFICATION',
-        },
-      });
+  // Create Notification with Email
+      await this.notificationsService.sendTeacherApplicationStatus(
+        verification.teacher.userId,
+        'APPROVED',
+        notes
+      );
 
   return updatedVerification;
 });
 
-    // 📧 TODO: Send email here (EmailService)
-
-    // 📝 Log action
     console.log(
       `Admin ${adminId} APPROVED teacher verification ${verificationId}`,
     );
@@ -194,19 +188,14 @@ export class AdminService {
         },
       });
 
-      await tx.notification.create({
-        data: {
-          userId: verification.teacher.userId,
-          title: 'Verification Rejected',
-          message: 'Your teacher verification was rejected.',
-          type: 'VERIFICATION',
-        },
-      });
+      await this.notificationsService.sendTeacherApplicationStatus(
+        verification.teacher.userId,
+        'REJECTED',
+        notes
+      );
 
       return updatedVerification;
     });
-
-    // TODO: Send rejection email
 
     console.log(
       `Admin ${adminId} REJECTED teacher verification ${verificationId}`,
@@ -337,15 +326,14 @@ export class AdminService {
       },
     });
 
-    // Notify teacher
-    await this.prisma.notification.create({
-      data: {
-        userId: course.teacher.userId,
-        title: 'Course Unpublished',
-        message: `Your course "${course.title}" has been unpublished by an administrator.`,
-        type: 'COURSE',
-        data: { courseId, courseTitle: course.title },
-      },
+    // Notify teacher with email
+    await this.notificationsService.createNotification({
+      userId: course.teacher.userId,
+      title: 'Course Unpublished',
+      message: `Your course "${course.title}" has been unpublished by an administrator.`,
+      type: 'COURSE',
+      data: { courseId, courseTitle: course.title },
+      sendEmail: true,
     });
 
     console.log(`Admin ${adminId} UNPUBLISHED course ${courseId}`);
@@ -389,15 +377,14 @@ export class AdminService {
       },
     });
 
-    // Notify teacher
-    await this.prisma.notification.create({
-      data: {
-        userId: course.teacher.userId,
-        title: 'Course Deleted',
-        message: `Your course "${course.title}" has been deleted by an administrator.`,
-        type: 'COURSE',
-        data: { courseId, courseTitle: course.title },
-      },
+    // Notify teacher with email
+    await this.notificationsService.createNotification({
+      userId: course.teacher.userId,
+      title: 'Course Deleted',
+      message: `Your course "${course.title}" has been deleted by an administrator.`,
+      type: 'COURSE',
+      data: { courseId, courseTitle: course.title },
+      sendEmail: true,
     });
 
     console.log(`Admin ${adminId} DELETED course ${courseId}`);

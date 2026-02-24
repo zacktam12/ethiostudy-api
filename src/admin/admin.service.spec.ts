@@ -3,9 +3,15 @@ import { AdminService } from './admin.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotFoundException, BadRequestException } from '@nestjs/common';
 import { CourseStatus, VerificationStatus } from '../../generated/prisma/enums';
+import { NotificationsService } from '../notifications/notifications.service';
 
 describe('AdminService', () => {
   let service: AdminService;
+
+  const mockNotificationsService = {
+    sendTeacherApplicationStatus: jest.fn(),
+    createNotification: jest.fn(),
+  };
 
   const mockPrisma = {
     $transaction: jest.fn((callback) => {
@@ -43,6 +49,7 @@ describe('AdminService', () => {
       providers: [
         AdminService,
         { provide: PrismaService, useValue: mockPrisma },
+        { provide: NotificationsService, useValue: mockNotificationsService },
       ],
     }).compile();
 
@@ -171,7 +178,14 @@ describe('AdminService', () => {
           publishedAt: null,
         },
       });
-      expect(mockPrisma.notification.create).toHaveBeenCalled();
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith({
+        userId: 'teacher_1',
+        title: 'Course Unpublished',
+        message: 'Your course "Test Course" has been unpublished by an administrator.',
+        type: 'COURSE',
+        data: { courseId: 'course_1', courseTitle: 'Test Course' },
+        sendEmail: true,
+      });
     });
 
     it('should throw NotFoundException if course not found', async () => {
@@ -218,7 +232,7 @@ describe('AdminService', () => {
         status: CourseStatus.REJECTED,
       });
 
-      mockPrisma.notification.create.mockResolvedValue({ id: 'notif_1' });
+      mockNotificationsService.createNotification.mockResolvedValue({ id: 'notif_1' });
 
       const result = await service.deleteCourse('course_1', 'admin_1');
 
@@ -228,6 +242,14 @@ describe('AdminService', () => {
         data: {
           status: CourseStatus.REJECTED,
         },
+      });
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith({
+        userId: 'teacher_1',
+        title: 'Course Deleted',
+        message: 'Your course "Test Course" has been deleted by an administrator.',
+        type: 'COURSE',
+        data: { courseId: 'course_1', courseTitle: 'Test Course' },
+        sendEmail: true,
       });
     });
 
