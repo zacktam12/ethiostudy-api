@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -28,6 +29,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { UserRole } from 'generated/prisma/enums';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
+import { AddQuestionsDto } from './dto/add-question.dto';
+
 
 @ApiTags('Quizzes')
 @ApiBearerAuth()
@@ -136,5 +139,36 @@ export class QuizController {
       message: 'Quiz updated successfully',
       data: result,
     };
+  }
+
+
+   // GET QUIZ
+  @UseGuards(JwtGuard)
+  @Get(':id')
+  getQuiz(@Param('id') id: string, @GetUser('id') userId: string) {
+    return this.quizService.getQuiz(id, userId);
+  }
+
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
+  @Post(':id/questions')
+  addQuestions(
+    @Param('id') id: string,
+    @Body() dto: AddQuestionsDto,
+    @GetUser('id') userId: string,
+  ) {
+    return this.quizService.addQuestionsToQuiz(
+      id,
+      dto.questions,
+      userId,
+    );
+  }
+
+  // DELETE QUIZ
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
+  @Delete(':id')
+  deleteQuiz(@Param('id') id: string, @GetUser('id') userId: string) {
+    return this.quizService.deleteQuiz(id, userId);
   }
 }
