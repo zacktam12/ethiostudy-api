@@ -22,6 +22,9 @@ import { QuizeAttemptModule } from './quize-attempt/quize-attempt.module';
 import { CertificateModule } from './certificate/certificate.module';
 import { AiModule } from './ai/ai.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { RatingsModule } from './ratings/ratings.module';
+import { AdminModule } from './admin/admin.module';
+import { SearchModule } from './search/search.module';
 
 @Module({
   imports: [
@@ -52,6 +55,9 @@ import { AnalyticsModule } from './analytics/analytics.module';
     CertificateModule,
     AiModule,
     AnalyticsModule,
+    RatingsModule,
+    AdminModule,
+    SearchModule,
   ],
   providers: [
     {
