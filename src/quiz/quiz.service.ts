@@ -589,4 +589,160 @@ export class QuizService {
       return updatedQuiz;
     });
   }
+
+
+
+  async getQuiz(quizId: string, userId: string) {
+  const quiz = await this.prisma.quiz.findUnique({
+    where: { id: quizId },
+    include: {
+      section: {
+        include: { course: true },
+      },
+      questions: {
+        orderBy: { order: 'asc' },
+        include: {
+          choices: {
+            orderBy: { order: 'asc' },
+          },
+        },
+      },
+    },
+  });
+
+  if (!quiz) throw new NotFoundException('Quiz not found');
+
+  const teacherProfile = await this.prisma.teacherProfile.findUnique({
+    where: { userId },
+  });
+
+  if (
+    !teacherProfile ||
+    teacherProfile.id !== quiz.section.course.teacherId
+  ) {
+    throw new ForbiddenException('You cannot access this quiz');
+  }
+
+  return quiz;
+}
+
+
+async addQuestionsToQuiz(
+  quizId: string,
+  questions: CreateQuestionDto[],
+  userId: string,
+) {
+  const quiz = await this.prisma.quiz.findUnique({
+    where: { id: quizId },
+    include: {
+      section: {
+        include: { course: true },
+      },
+      questions: true,
+    },
+  });
+
+  if (!quiz) throw new NotFoundException('Quiz not found');
+
+  const teacherProfile = await this.prisma.teacherProfile.findUnique({
+    where: { userId },
+  });
+
+  if (
+    !teacherProfile ||
+    teacherProfile.id !== quiz.section.course.teacherId
+  ) {
+    throw new ForbiddenException('You cannot modify this quiz');
+  }
+
+  if (!questions || questions.length === 0) {
+    throw new BadRequestException('No questions provided');
+  }
+
+  this.validateQuestions(questions);
+
+  const lastOrder = quiz.questions.length;
+
+  await this.prisma.$transaction(async (tx) => {
+    for (let i = 0; i < questions.length; i++) {
+      const q = questions[i];
+
+      const createdQuestion = await tx.question.create({
+        data: {
+          quizId,
+          question: q.question,
+          type: q.type,
+          explanation: q.explanation,
+          order: lastOrder + i + 1,
+        },
+      });
+
+      for (let j = 0; j < q.choices.length; j++) {
+        await tx.choice.create({
+          data: {
+            questionId: createdQuestion.id,
+            text: q.choices[j].text,
+            isCorrect: q.choices[j].isCorrect,
+            order: j + 1,
+          },
+        });
+      }
+    }
+  });
+
+  return this.prisma.quiz.findUnique({
+    where: { id: quizId },
+    include: {
+      questions: {
+        orderBy: { order: 'asc' },
+        include: {
+          choices: {
+            orderBy: { order: 'asc' },
+          },
+        },
+      },
+    },
+  });
+}
+
+
+async deleteQuiz(quizId: string, userId: string) {
+  const quiz = await this.prisma.quiz.findUnique({
+    where: { id: quizId },
+    include: {
+      section: {
+        include: { course: true },
+      },
+    },
+  });
+
+  if (!quiz) throw new NotFoundException('Quiz not found');
+
+  const teacherProfile = await this.prisma.teacherProfile.findUnique({
+    where: { userId },
+  });
+
+  if (
+    !teacherProfile ||
+    teacherProfile.id !== quiz.section.course.teacherId
+  ) {
+    throw new ForbiddenException('You cannot delete this quiz');
+  }
+
+  await this.prisma.$transaction(async (tx) => {
+    await tx.choice.deleteMany({
+      where: { question: { quizId } },
+    });
+
+    await tx.question.deleteMany({
+      where: { quizId },
+    });
+
+    await tx.quiz.delete({
+      where: { id: quizId },
+    });
+  });
+
+  return { message: 'Quiz deleted successfully' };
+}
 }
