@@ -24,6 +24,7 @@ import { AiModule } from './ai/ai.module';
 import { RatingsModule } from './ratings/ratings.module';
 import { AdminModule } from './admin/admin.module';
 import { SearchModule } from './search/search.module';
+import { NotificationsModule } from './notifications/notifications.module';
 
 @Module({
   imports: [
@@ -56,6 +57,7 @@ import { SearchModule } from './search/search.module';
     RatingsModule,
     AdminModule,
     SearchModule,
+    NotificationsModule,
   ],
   providers: [
     {
