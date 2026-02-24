@@ -12,11 +12,11 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GenerateQuizDto {
   @ApiProperty({
-    description: 'The ID of the lesson to generate the quiz from',
-    example: 'lesson_123',
+    description: 'The ID of the section to generate the quiz from',
+    example: 'section_123',
   })
   @IsString()
-  lessonId: string;
+  sectionId: string;
 
   @ApiProperty({
     description: 'Number of questions to generate (1-50)',
@@ -71,4 +71,12 @@ export class GenerateQuizDto {
   @Min(1)
   @Max(100)
   passScore?: number;
+
+  @ApiPropertyOptional({
+    type: 'string',
+    format: 'binary',
+    description:
+      'Optional file (DOCX, PDF, TXT) to generate the quiz from. If not provided, the section content will be used.',
+  })
+  file?: any;
 }

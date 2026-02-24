@@ -6,6 +6,8 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCategoryDto } from './dto/create-category.dto';
 import { UpdateCategoryDto } from './dto/update-category.dto';
+import { GetCategoriesDto } from './dto/get-categories.dto';
+import { Prisma } from '../../generated/prisma/client';
 
 @Injectable()
 export class CategoriesService {
@@ -40,17 +42,37 @@ export class CategoriesService {
     });
   }
 
-  async findAll() {
-    const categories = await this.prisma.category.findMany({
-      include: {
-        _count: {
-          select: { courses: true },
+  async findAll(dto: GetCategoriesDto) {
+    const { page = 1, limit = 10, search } = dto;
+    const skip = (page - 1) * limit;
+
+    const where: Prisma.CategoryWhereInput = {};
+
+    if (search) {
+      where.OR = [
+        { name: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [categories, total] = await Promise.all([
+      this.prisma.category.findMany({
+        where,
+        include: {
+          _count: {
+            select: { courses: true },
+          },
         },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+        orderBy: {
+          createdAt: 'desc',
+        },
+        skip,
+        take: limit,
+      }),
+      this.prisma.category.count({ where }),
+    ]);
+
+    const totalPages = Math.ceil(total / limit);
 
     return {
       success: true,
@@ -60,6 +82,12 @@ export class CategoriesService {
           courseCount: cat._count.courses,
           _count: undefined,
         })),
+        pagination: {
+          total,
+          page,
+          limit,
+          totalPages,
+        },
       },
     };
   }

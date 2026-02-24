@@ -572,6 +572,19 @@ async function main() {
         isFree: true,
       },
     }),
+    prisma.lesson.create({
+      data: {
+        sectionId: physicsSections[1].id,
+        title: 'Introduction to Thermodynamics',
+        description:
+          'Understanding heat, temperature, and the laws of thermodynamics',
+        article:
+          '<h1>Introduction to Thermodynamics</h1><p>Thermodynamics is the branch of physics that deals with the relationships between heat and other forms of energy. In particular, it describes how thermal energy is converted to and from other forms of energy and how it affects matter. The fundamental principles of thermodynamics are expressed in four laws.</p><p>The Zeroth Law of Thermodynamics states that if two thermodynamic systems are each in thermal equilibrium with a third system, then they are in thermal equilibrium with each other. This law provides the basis for the measurement of temperature.</p><p>The First Law of Thermodynamics, also known as the Law of Conservation of Energy, states that energy cannot be created or destroyed in an isolated system. It can only change forms. The change in the internal energy of a closed system is equal to the amount of heat supplied to the system, minus the amount of work done by the system on its surroundings.</p><p>The Second Law of Thermodynamics states that the total entropy of an isolated system can never decrease over time, and is constant if and only if all processes are reversible. Isolated systems spontaneously evolve towards thermodynamic equilibrium, the state with maximum entropy.</p><p>The Third Law of Thermodynamics states that the entropy of a system approaches a constant value as its temperature approaches absolute zero. With the exception of non-crystalline solids (glasses) the entropy of a system at absolute zero is typically close to zero.</p>',
+        duration: 2400, // 40 minutes
+        order: 1,
+        isFree: true,
+      },
+    }),
   ]);
 
   // ========== CREATE LESSON RESOURCES ==========
@@ -603,7 +616,7 @@ async function main() {
 
   const calculusQuiz = await prisma.quiz.create({
     data: {
-      sectionId: calculusSections[0].id, // Limits lesson
+      sectionId: calculusSections[0].id, // Limits section
       title: 'Limits Quiz',
       description: 'Test your understanding of limits in calculus',
       timeLimit: 30, // 30 minutes
@@ -614,7 +627,7 @@ async function main() {
 
   const physicsQuiz = await prisma.quiz.create({
     data: {
-      sectionId: physicsSections[0].id, // Newton's Laws lesson
+      sectionId: physicsSections[0].id, // Newton's Laws section
       title: "Newton's Laws Quiz",
       description: "Test your knowledge of Newton's Laws of Motion",
       timeLimit: 20, // 20 minutes
