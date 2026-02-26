@@ -27,6 +27,7 @@ import { AdminModule } from './admin/admin.module';
 import { SearchModule } from './search/search.module';
 import { NotificationsModule } from './notifications/notifications.module';
 
+
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -60,6 +61,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     AdminModule,
     SearchModule,
     NotificationsModule,
+
   ],
   providers: [
     {
