@@ -149,111 +149,271 @@ const saveFile = (file: Express.Multer.File, folder: string, allowedTypes: strin
     };
   }
 
+  // async getCourseById(courseId: string) {
+  //   // Fetch course with all relations
+  //   const course = await this.prisma.course.findUnique({
+  //     where: { id: courseId },
+  //     include: {
+  //       teacher: {
+  //         include: {
+  //           user: true,
+  //           courses: {
+  //             include: { enrollments: true },
+  //           },
+  //         },
+  //       },
+  //       category: true,
+  //       sections: {
+  //         include: {
+  //           lessons: true,
+  //         },
+  //       },
+  //       enrollments: true,
+  //       ratings: true,
+  //     },
+  //   });
+
+  //   if (!course) {
+  //     throw new NotFoundException('Course not found');
+  //   }
+
+  //   // Calculate totals
+  //   let totalLessons = 0;
+  //   let totalDurationSeconds = 0;
+
+  //   const formattedSections = course.sections.map((section) => {
+  //     const lessonCount = section.lessons.length;
+  //     totalLessons += lessonCount;
+
+  //     const sectionDuration = section.lessons.reduce(
+  //       (sum, lesson) => sum + (lesson.duration ?? 0),
+  //       0,
+  //     );
+  //     totalDurationSeconds += sectionDuration;
+
+  //     const hours = Math.floor(sectionDuration / 3600);
+  //     const minutes = Math.floor((sectionDuration % 3600) / 60);
+
+  //     return {
+  //       id: section.id,
+  //       title: section.title,
+  //       lessons: lessonCount,
+  //       duration: `${hours}h ${minutes}m`,
+  //     };
+  //   });
+
+  //   const totalHours = Math.floor(totalDurationSeconds / 3600);
+  //   const totalMinutes = Math.floor((totalDurationSeconds % 3600) / 60);
+
+  //   const averageRating =
+  //     course.ratings.length > 0
+  //       ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) /
+  //         course.ratings.length
+  //       : 0;
+
+  //   // Calculate total students taught by this teacher
+  //   const totalStudents = course.teacher.courses.reduce(
+  //     (sum, c) => sum + c.enrollments.length,
+  //     0,
+  //   );
+
+  //   // Format response
+  //   return {
+  //     success: true,
+  //     data: {
+  //       id: course.id,
+  //       title: course.title,
+  //       description: course.description,
+  //       shortDescription: course.shortDescription,
+  //       price: course.price,
+  //       discountPrice: course.discountPrice,
+  //       totalRating: Number(averageRating.toFixed(1)),
+  //       totalEnrollments: course.enrollments.length,
+  //       totalLessons,
+  //       totalDuration: `${totalHours}h ${totalMinutes}m`,
+  //       educationalLevel: course.educationalLevel,
+  //       gradeLevel: course.gradeLevel,
+  //       requirements: course.requirements,
+  //       learningOutcomes: course.learningOutcomes,
+  //       thumbnailUrl: course.thumbnailUrl,
+  //       previewVideoUrl: course.previewVideoUrl,
+  //       status: course.status,
+  //       publishedAt: course.publishedAt,
+  //       teacher: {
+  //         id: course.teacher.id,
+  //         name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
+  //         headline: course.teacher.headline,
+  //         totalStudents,
+  //       },
+  //       category: {
+  //         id: course.category.id,
+  //         name: course.category.name,
+  //         slug: course.category.slug,
+  //       },
+  //       sections: formattedSections,
+  //     },
+  //   };
+  // }
+
   async getCourseById(courseId: string) {
-    // Fetch course with all relations
-    const course = await this.prisma.course.findUnique({
-      where: { id: courseId },
-      include: {
-        teacher: {
-          include: {
-            user: true,
-            courses: {
-              include: { enrollments: true },
+  const course = await this.prisma.course.findUnique({
+    where: { id: courseId },
+    include: {
+      teacher: {
+        include: {
+          user: true,
+          courses: {
+            include: { enrollments: true },
+          },
+        },
+      },
+      category: true,
+      sections: {
+        include: {
+          lessons: {
+            include: {
+              resources: true, // needed for totalResources
             },
           },
-        },
-        category: true,
-        sections: {
-          include: {
-            lessons: true,
+          quiz: {
+            select: { id: true }, // only existence check
           },
         },
-        enrollments: true,
-        ratings: true,
       },
-    });
+      enrollments: true,
+      ratings: true,
+    },
+  });
 
-    if (!course) {
-      throw new NotFoundException('Course not found');
+  if (!course) {
+    throw new NotFoundException('Course not found');
+  }
+
+  // ===============================
+  // CALCULATIONS
+  // ===============================
+
+  let totalLessons = 0;
+  let totalDurationSeconds = 0;
+  let totalQuizzes = 0;
+  let totalResources = 0;
+  let totalArticles = 0;
+
+  const formattedSections = course.sections.map((section) => {
+    const lessonCount = section.lessons.length;
+    totalLessons += lessonCount;
+
+    if (section.quiz) {
+      totalQuizzes++;
     }
 
-    // Calculate totals
-    let totalLessons = 0;
-    let totalDurationSeconds = 0;
+    const sectionDuration = section.lessons.reduce((sum, lesson) => {
+      // count resources
+      totalResources += lesson.resources.length;
 
-    const formattedSections = course.sections.map((section) => {
-      const lessonCount = section.lessons.length;
-      totalLessons += lessonCount;
+      // count articles
+      if (lesson.article) {
+        totalArticles++;
+      }
 
-      const sectionDuration = section.lessons.reduce(
-        (sum, lesson) => sum + (lesson.duration ?? 0),
-        0,
-      );
-      totalDurationSeconds += sectionDuration;
+      return sum + (lesson.duration ?? 0);
+    }, 0);
 
-      const hours = Math.floor(sectionDuration / 3600);
-      const minutes = Math.floor((sectionDuration % 3600) / 60);
+    totalDurationSeconds += sectionDuration;
 
-      return {
-        id: section.id,
-        title: section.title,
-        lessons: lessonCount,
-        duration: `${hours}h ${minutes}m`,
-      };
-    });
+    const hours = Math.floor(sectionDuration / 3600);
+    const minutes = Math.floor((sectionDuration % 3600) / 60);
 
-    const totalHours = Math.floor(totalDurationSeconds / 3600);
-    const totalMinutes = Math.floor((totalDurationSeconds % 3600) / 60);
+    const formattedLessons = section.lessons.map((lesson) => ({
+      id: lesson.id,
+      title: lesson.title,
+      description: lesson.description,
+      duration: lesson.duration,
+      videoUrl: lesson.videoUrl,
+      article: lesson.article,
+      isPreview: lesson.isFree,
+      order: lesson.order,
+      resources: lesson.resources,
+    }));
 
-    const averageRating =
-      course.ratings.length > 0
-        ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) /
-          course.ratings.length
-        : 0;
-
-    // Calculate total students taught by this teacher
-    const totalStudents = course.teacher.courses.reduce(
-      (sum, c) => sum + c.enrollments.length,
-      0,
-    );
-
-    // Format response
     return {
-      success: true,
-      data: {
-        id: course.id,
-        title: course.title,
-        description: course.description,
-        shortDescription: course.shortDescription,
-        price: course.price,
-        discountPrice: course.discountPrice,
-        totalRating: Number(averageRating.toFixed(1)),
-        totalEnrollments: course.enrollments.length,
-        totalLessons,
-        totalDuration: `${totalHours}h ${totalMinutes}m`,
-        educationalLevel: course.educationalLevel,
-        gradeLevel: course.gradeLevel,
-        requirements: course.requirements,
-        learningOutcomes: course.learningOutcomes,
-        thumbnailUrl: course.thumbnailUrl,
-        previewVideoUrl: course.previewVideoUrl,
-        status: course.status,
-        publishedAt: course.publishedAt,
-        teacher: {
-          id: course.teacher.id,
-          name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
-          headline: course.teacher.headline,
-          totalStudents,
-        },
-        category: {
-          id: course.category.id,
-          name: course.category.name,
-          slug: course.category.slug,
-        },
-        sections: formattedSections,
-      },
+      id: section.id,
+      title: section.title,
+      description: section.description,
+      order: section.order,
+      lessons: formattedLessons,
+      lessonCount,
+      duration: `${hours}h ${minutes}m`,
+      hasQuiz: !!section.quiz,
     };
-  }
+  });
+
+  const totalHours = Math.floor(totalDurationSeconds / 3600);
+  const totalMinutes = Math.floor((totalDurationSeconds % 3600) / 60);
+
+  const averageRating =
+    course.ratings.length > 0
+      ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) /
+        course.ratings.length
+      : 0;
+
+  const totalStudents = course.teacher.courses.reduce(
+    (sum, c) => sum + c.enrollments.length,
+    0,
+  );
+
+  // ===============================
+  // RESPONSE
+  // ===============================
+
+  return {
+    success: true,
+    data: {
+      id: course.id,
+      title: course.title,
+      description: course.description,
+      shortDescription: course.shortDescription,
+      price: course.price,
+      discountPrice: course.discountPrice,
+      currency: 'ETB',
+
+      totalRating: Number(averageRating.toFixed(1)),
+      totalEnrollments: course.enrollments.length,
+
+      totalLessons,
+      totalQuizzes,
+      totalResources,   // ✅ added
+      totalArticles,    // ✅ added
+      totalDuration: `${totalHours}h ${totalMinutes}m`,
+
+      educationalLevel: course.educationalLevel,
+      gradeLevel: course.gradeLevel,
+      requirements: course.requirements,
+      learningOutcomes: course.learningOutcomes,
+      thumbnailUrl: course.thumbnailUrl,
+      previewVideoUrl: course.previewVideoUrl,
+      status: course.status,
+      publishedAt: course.publishedAt,
+
+      teacher: {
+        id: course.teacher.id,
+        name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
+        avatarUrl: course.teacher.user.avatarUrl,
+        headline: course.teacher.headline,
+        bio: course.teacher.bio,
+        totalStudents,
+      },
+
+      category: {
+        id: course.category.id,
+        name: course.category.name,
+        slug: course.category.slug,
+      },
+
+      sections: formattedSections,
+    },
+  };
+}
 
   // for update course endpoint
   async updateCourse(

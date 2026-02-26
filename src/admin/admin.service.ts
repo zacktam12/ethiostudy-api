@@ -1,12 +1,14 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PendingVerificationsQueryDto } from './dto/pending-varifications-query.dto';
-import { UserRole, VerificationStatus } from 'generated/prisma/client';
-
+import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
+import { UserRole, VerificationStatus } from '../../generated/prisma/client';
+import { CourseStatus } from '../../generated/prisma/enums';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly notificationsService: NotificationsService) {}
 
   async getPendingVerifications(query: PendingVerificationsQueryDto) {
     const { page = 1, limit = 20, sortBy, order, search } = query;
@@ -123,22 +125,16 @@ export class AdminService {
         },
       });
 
-  // Create Notification
-      await tx.notification.create({
-        data: {
-          userId: verification.teacher.userId,
-          title: 'Verification Approved',
-          message: 'Your teacher account has been approved.',
-          type: 'VERIFICATION',
-        },
-      });
+  // Create Notification with Email
+      await this.notificationsService.sendTeacherApplicationStatus(
+        verification.teacher.userId,
+        'APPROVED',
+        notes
+      );
 
   return updatedVerification;
 });
 
-    // 📧 TODO: Send email here (EmailService)
-
-    // 📝 Log action
     console.log(
       `Admin ${adminId} APPROVED teacher verification ${verificationId}`,
     );
@@ -192,19 +188,14 @@ export class AdminService {
         },
       });
 
-      await tx.notification.create({
-        data: {
-          userId: verification.teacher.userId,
-          title: 'Verification Rejected',
-          message: 'Your teacher verification was rejected.',
-          type: 'VERIFICATION',
-        },
-      });
+      await this.notificationsService.sendTeacherApplicationStatus(
+        verification.teacher.userId,
+        'REJECTED',
+        notes
+      );
 
       return updatedVerification;
     });
-
-    // TODO: Send rejection email
 
     console.log(
       `Admin ${adminId} REJECTED teacher verification ${verificationId}`,
@@ -216,6 +207,193 @@ export class AdminService {
       status: result.status,
       rejectedBy: adminId,
       rejectedAt: result.reviewedAt,
+    };
+  }
+
+  // ==================== COURSE MANAGEMENT ====================
+
+  async getAllCourses(query: AdminCoursesQueryDto) {
+    const { page = 1, limit = 20, status, category, search, sortBy = 'createdAt', order = 'desc' } = query;
+    const skip = (page - 1) * limit;
+
+    const whereClause: any = {};
+
+    if (status) {
+      whereClause.status = status;
+    }
+
+    if (category) {
+      whereClause.category = {
+        slug: category,
+      };
+    }
+
+    if (search) {
+      whereClause.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    const [courses, total] = await this.prisma.$transaction([
+      this.prisma.course.findMany({
+        where: whereClause,
+        include: {
+          teacher: {
+            include: {
+              user: true,
+            },
+          },
+          category: true,
+          enrollments: {
+            include: {
+              payment: true,
+            },
+          },
+          ratings: true,
+        },
+        orderBy: {
+          [sortBy]: order,
+        },
+        skip,
+        take: limit,
+      }),
+      this.prisma.course.count({
+        where: whereClause,
+      }),
+    ]);
+
+    const formattedCourses = courses.map((course) => {
+      const enrollments = course.enrollments.length;
+      const revenue = course.enrollments.reduce((sum, e) => {
+        return sum + (e.payment?.amount || 0);
+      }, 0);
+      const avgRating = course.ratings.length > 0
+        ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) / course.ratings.length
+        : 0;
+
+      return {
+        id: course.id,
+        title: course.title,
+        status: course.status,
+        teacher: {
+          name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
+          email: course.teacher.user.email,
+        },
+        category: course.category.name,
+        enrollments,
+        rating: Number(avgRating.toFixed(1)),
+        revenue: Number(revenue.toFixed(2)),
+        publishedAt: course.publishedAt,
+        createdAt: course.createdAt,
+      };
+    });
+
+    return {
+      courses: formattedCourses,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  async unpublishCourse(courseId: string, adminId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        teacher: {
+          include: { user: true },
+        },
+      },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    if (course.status === CourseStatus.DRAFT) {
+      throw new BadRequestException('Course is already in draft status');
+    }
+
+    const updatedCourse = await this.prisma.course.update({
+      where: { id: courseId },
+      data: {
+        status: CourseStatus.DRAFT,
+        publishedAt: null,
+      },
+    });
+
+    // Notify teacher with email
+    await this.notificationsService.createNotification({
+      userId: course.teacher.userId,
+      title: 'Course Unpublished',
+      message: `Your course "${course.title}" has been unpublished by an administrator.`,
+      type: 'COURSE',
+      data: { courseId, courseTitle: course.title },
+      sendEmail: true,
+    });
+
+    console.log(`Admin ${adminId} UNPUBLISHED course ${courseId}`);
+
+    return {
+      id: updatedCourse.id,
+      title: updatedCourse.title,
+      status: updatedCourse.status,
+      unpublishedAt: new Date(),
+    };
+  }
+
+  async deleteCourse(courseId: string, adminId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        teacher: {
+          include: { user: true },
+        },
+        enrollments: true,
+      },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    // Check if course has active enrollments
+    const activeEnrollments = course.enrollments.length;
+    if (activeEnrollments > 0) {
+      throw new BadRequestException(
+        `Cannot delete course with ${activeEnrollments} active enrollments. Consider unpublishing instead.`,
+      );
+    }
+
+    // Soft delete by updating status
+    const updatedCourse = await this.prisma.course.update({
+      where: { id: courseId },
+      data: {
+        status: CourseStatus.REJECTED, // Using REJECTED as soft delete indicator
+      },
+    });
+
+    // Notify teacher with email
+    await this.notificationsService.createNotification({
+      userId: course.teacher.userId,
+      title: 'Course Deleted',
+      message: `Your course "${course.title}" has been deleted by an administrator.`,
+      type: 'COURSE',
+      data: { courseId, courseTitle: course.title },
+      sendEmail: true,
+    });
+
+    console.log(`Admin ${adminId} DELETED course ${courseId}`);
+
+    return {
+      id: updatedCourse.id,
+      title: updatedCourse.title,
+      status: updatedCourse.status,
+      deletedAt: new Date(),
     };
   }
 }
