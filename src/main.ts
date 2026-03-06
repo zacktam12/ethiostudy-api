@@ -10,6 +10,14 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
+  // Enable CORS for frontend access
+  app.enableCors({
+    origin: ['http://localhost:3001', 'http://127.0.0.1:3001'],
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    credentials: true,
+    allowedHeaders: 'Content-Type, Accept, Authorization',
+  });
+
   // Swagger Documentation Setup
   const config = new DocumentBuilder()
     .setTitle('EthioStudy API')
