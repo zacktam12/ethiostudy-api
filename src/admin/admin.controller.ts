@@ -27,6 +27,7 @@ import {
   AdminCourseListResponseDto,
   AdminVerificationActionResponseDto,
   AdminCourseActionResponseDto,
+  AdminVerificationDetailDto,
 } from './dto/admin-response.dto';
 
 
@@ -53,6 +54,25 @@ export class AdminController {
     @Query() query: PendingVerificationsQueryDto,
   ) {
     const result = await this.adminService.getPendingVerifications(query);
+
+    return {
+      success: true,
+      data: result,
+    };
+  }
+
+  @Get('teachers/:verificationId')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Get a single teacher verification by ID' })
+  @ApiParam({ name: 'verificationId', description: 'Teacher verification ID' })
+  @ApiResponse({ status: 200, description: 'Verification details retrieved successfully', type: AdminVerificationDetailDto })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({ status: 404, description: 'Verification not found' })
+  async getVerificationById(
+    @Param('verificationId') verificationId: string,
+  ) {
+    const result = await this.adminService.getVerificationById(verificationId);
 
     return {
       success: true,

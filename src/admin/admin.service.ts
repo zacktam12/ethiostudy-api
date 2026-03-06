@@ -74,6 +74,44 @@ export class AdminService {
     };
   }
 
+  async getVerificationById(verificationId: string) {
+    const verification = await this.prisma.teacherVerification.findUnique({
+      where: { id: verificationId },
+      include: {
+        teacher: {
+          include: {
+            user: true,
+          },
+        },
+      },
+    });
+
+    if (!verification) {
+      throw new NotFoundException('Verification not found');
+    }
+
+    return {
+      id: verification.id,
+      status: verification.status,
+      documentUrl: verification.documentUrl,
+      documentType: verification.documentType,
+      adminNotes: verification.adminNotes,
+      reviewedAt: verification.reviewedAt,
+      reviewedBy: verification.reviewedBy,
+      createdAt: verification.createdAt,
+      teacher: {
+        id: verification.teacher.id,
+        headline: verification.teacher.headline,
+        user: {
+          id: verification.teacher.user.id,
+          firstName: verification.teacher.user.firstName,
+          lastName: verification.teacher.user.lastName,
+          email: verification.teacher.user.email,
+        },
+      },
+    };
+  }
+
 
    async approveTeacher(
     verificationId: string,
