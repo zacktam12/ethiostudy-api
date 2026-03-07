@@ -82,6 +82,7 @@ model User {
   quizAttempts   QuizAttempt[]
   ratings        Rating[]
   notifications  Notification[]
+  passwordResetTokens PasswordResetToken[]
 
   @@map("users")
 }
@@ -435,4 +436,19 @@ model Certificate {
   enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
 
   @@map("certificates")
+}
+
+// Password Reset Tokens
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([token])
+  @@map("password_reset_tokens")
 }

@@ -5,11 +5,13 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { SigninDto, SignupDto } from './dto/auth.dto';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { JwtGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
 import { GetUser } from './decorators/get-user.decorators';
@@ -76,5 +78,80 @@ export class AuthController {
       message: 'This is a protected admin resource',
       user: user,
     };
+  }
+
+  // ==================== PASSWORD RESET ====================
+
+  @ApiOperation({ summary: 'Request password reset link' })
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset link sent',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Password reset link has been sent via email.' },
+      },
+    },
+  })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @ApiOperation({ summary: 'Verify password reset token' })
+  @Get('reset-password')
+  @ApiQuery({ name: 'token', description: 'Password reset token' })
+  @ApiResponse({
+    status: 200,
+    description: 'Token validation result',
+    schema: {
+      type: 'object',
+      properties: {
+        tokenValid: { type: 'boolean', example: true },
+        userId: { type: 'string', example: 'user-123' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Token invalid or expired',
+    schema: {
+      type: 'object',
+      properties: {
+        tokenValid: { type: 'boolean', example: false },
+        message: { type: 'string', example: 'Token is invalid or expired.' },
+      },
+    },
+  })
+  async verifyResetToken(@Query('token') token: string) {
+    return this.authService.verifyResetToken(token);
+  }
+
+  @ApiOperation({ summary: 'Reset password with token' })
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset successful',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Password successfully reset.' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Token invalid or passwords do not match',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Token is invalid or expired.' },
+      },
+    },
+  })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 }
