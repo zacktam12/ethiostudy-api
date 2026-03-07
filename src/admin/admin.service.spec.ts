@@ -278,4 +278,191 @@ describe('AdminService', () => {
       );
     });
   });
+
+  // ==================== COURSE APPROVAL / REJECTION TESTS ====================
+
+  describe('approveCourse', () => {
+    it('should approve a course pending review', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.PENDING_REVIEW,
+        teacher: {
+          userId: 'teacher_1',
+          user: { firstName: 'John', lastName: 'Doe' },
+        },
+      });
+
+      mockPrisma.course.update.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.PUBLISHED,
+        updatedAt: new Date('2024-01-21T11:00:00Z'),
+      });
+
+      mockNotificationsService.createNotification.mockResolvedValue({ id: 'notif_1' });
+
+      const result = await service.approveCourse('course_1', 'Looks great!', 'admin_1');
+
+      expect(result.status).toBe(CourseStatus.PUBLISHED);
+      expect(mockPrisma.course.update).toHaveBeenCalledWith({
+        where: { id: 'course_1' },
+        data: {
+          status: CourseStatus.PUBLISHED,
+          publishedAt: expect.any(Date),
+        },
+      });
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith({
+        userId: 'teacher_1',
+        title: 'Course Approved!',
+        message: 'Your course "Test Course" has been approved and is now published. Admin notes: Looks great!',
+        type: 'COURSE',
+        data: { courseId: 'course_1', courseTitle: 'Test Course', notes: 'Looks great!' },
+        sendEmail: true,
+      });
+    });
+
+    it('should approve course without notes', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.PENDING_REVIEW,
+        teacher: {
+          userId: 'teacher_1',
+          user: { firstName: 'John', lastName: 'Doe' },
+        },
+      });
+
+      mockPrisma.course.update.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.PUBLISHED,
+        updatedAt: new Date(),
+      });
+
+      await service.approveCourse('course_1', '', 'admin_1');
+
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Your course "Test Course" has been approved and is now published.',
+        }),
+      );
+    });
+
+    it('should throw NotFoundException if course not found', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue(null);
+
+      await expect(service.approveCourse('invalid_id', '', 'admin_1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw BadRequestException if course is not pending review', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.PUBLISHED,
+        teacher: {
+          userId: 'teacher_1',
+          user: { firstName: 'John', lastName: 'Doe' },
+        },
+      });
+
+      await expect(service.approveCourse('course_1', '', 'admin_1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
+
+  describe('rejectCourse', () => {
+    it('should reject a course pending review', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.PENDING_REVIEW,
+        teacher: {
+          userId: 'teacher_1',
+          user: { firstName: 'John', lastName: 'Doe' },
+        },
+      });
+
+      mockPrisma.course.update.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.REJECTED,
+        updatedAt: new Date('2024-01-21T11:05:00Z'),
+      });
+
+      mockNotificationsService.createNotification.mockResolvedValue({ id: 'notif_1' });
+
+      const result = await service.rejectCourse('course_1', 'Content does not meet quality standards.', 'admin_1');
+
+      expect(result.status).toBe(CourseStatus.REJECTED);
+      expect(mockPrisma.course.update).toHaveBeenCalledWith({
+        where: { id: 'course_1' },
+        data: {
+          status: CourseStatus.REJECTED,
+        },
+      });
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith({
+        userId: 'teacher_1',
+        title: 'Course Rejected',
+        message: 'Your course "Test Course" has been rejected. Reason: Content does not meet quality standards.',
+        type: 'COURSE',
+        data: { courseId: 'course_1', courseTitle: 'Test Course', notes: 'Content does not meet quality standards.' },
+        sendEmail: true,
+      });
+    });
+
+    it('should reject course without notes', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.PENDING_REVIEW,
+        teacher: {
+          userId: 'teacher_1',
+          user: { firstName: 'John', lastName: 'Doe' },
+        },
+      });
+
+      mockPrisma.course.update.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.REJECTED,
+        updatedAt: new Date(),
+      });
+
+      await service.rejectCourse('course_1', '', 'admin_1');
+
+      expect(mockNotificationsService.createNotification).toHaveBeenCalledWith(
+        expect.objectContaining({
+          message: 'Your course "Test Course" has been rejected. Please review and resubmit.',
+        }),
+      );
+    });
+
+    it('should throw NotFoundException if course not found', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue(null);
+
+      await expect(service.rejectCourse('invalid_id', '', 'admin_1')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+
+    it('should throw BadRequestException if course is not pending review', async () => {
+      mockPrisma.course.findUnique.mockResolvedValue({
+        id: 'course_1',
+        title: 'Test Course',
+        status: CourseStatus.DRAFT,
+        teacher: {
+          userId: 'teacher_1',
+          user: { firstName: 'John', lastName: 'Doe' },
+        },
+      });
+
+      await expect(service.rejectCourse('course_1', '', 'admin_1')).rejects.toThrow(
+        BadRequestException,
+      );
+    });
+  });
 });
