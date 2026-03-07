@@ -2,14 +2,17 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-users-profile.dto';
+import { ChangePasswordDto } from './dto/change-password.dto';
 
 import * as fs from 'fs';
 import * as path from 'path';
 import 'multer';
 import { randomUUID } from 'crypto';
+import * as argon from 'argon2';
 
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
 
@@ -127,5 +130,55 @@ export class UsersService {
     fs.writeFileSync(filePath, file.buffer);
 
     return `/uploads/avatars/${userId}/${fileName}`;
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const { currentPassword, newPassword, confirmPassword } = dto;
+
+    // Check if new password and confirm password match
+    if (newPassword !== confirmPassword) {
+      throw new BadRequestException(
+        'New password and confirm password do not match.',
+      );
+    }
+
+    // Find the user
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    // Verify current password
+    const passwordMatches = await argon.verify(user.password, currentPassword);
+
+    if (!passwordMatches) {
+      throw new UnauthorizedException('Current password is incorrect.');
+    }
+
+    // Check if new password is same as current password
+    const sameAsOld = await argon.verify(user.password, newPassword);
+    if (sameAsOld) {
+      throw new BadRequestException(
+        'New password cannot be the same as your current password.',
+      );
+    }
+
+    // Hash the new password
+    const hashedPassword = await argon.hash(newPassword);
+
+    // Update the password
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        password: hashedPassword,
+      },
+    });
+
+    return {
+      message: 'Password changed successfully.',
+    };
   }
 }
