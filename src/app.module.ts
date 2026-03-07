@@ -26,7 +26,7 @@ import { RatingsModule } from './ratings/ratings.module';
 import { AdminModule } from './admin/admin.module';
 import { SearchModule } from './search/search.module';
 import { NotificationsModule } from './notifications/notifications.module';
-
+import { LessonNotesModule } from './lesson-notes/lesson-notes.module';
 
 @Module({
   imports: [
@@ -61,7 +61,7 @@ import { NotificationsModule } from './notifications/notifications.module';
     AdminModule,
     SearchModule,
     NotificationsModule,
-
+    LessonNotesModule,
   ],
   providers: [
     {

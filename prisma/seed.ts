@@ -28,6 +28,7 @@ async function main() {
 
   // Clear existing data (in correct order due to foreign key constraints)
   console.log('🧹 Clearing existing data...');
+  await prisma.lessonNote.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.rating.deleteMany();
   await prisma.certificate.deleteMany();
@@ -978,6 +979,52 @@ async function main() {
     }),
   ]);
 
+  // ========== CREATE LESSON NOTES ==========
+  console.log('📝 Creating lesson notes...');
+
+  await Promise.all([
+    // Student 1 notes on Calculus Lesson 1
+    prisma.lessonNote.create({
+      data: {
+        content: 'This definition of limits is crucial. Remember to review it.',
+        timestamp: 120, // 2 minutes in
+        lessonId: calculusLessons[0].id,
+        studentId: students[0].id,
+      },
+    }),
+    prisma.lessonNote.create({
+      data: {
+        content:
+          'Differentiation rules: Power rule, Product rule, Quotient rule.',
+        timestamp: 450, // 7.5 minutes in
+        lessonId: calculusLessons[0].id, // Note on same lesson
+        studentId: students[0].id,
+      },
+    }),
+
+    // Student 1 notes on Calculus Lesson 2
+    prisma.lessonNote.create({
+      data: {
+        content:
+          'Need to practice more limit problems with trigonometric functions.',
+        timestamp: 300, // 5 minutes in
+        lessonId: calculusLessons[1].id,
+        studentId: students[0].id,
+      },
+    }),
+
+    // Student 3 notes on Physics Lesson 1
+    prisma.lessonNote.create({
+      data: {
+        content:
+          "Newton's First Law: Inertia. Objects resist changes in motion.",
+        timestamp: 60, // 1 minute in
+        lessonId: physicsLessons[0].id,
+        studentId: students[2].id,
+      },
+    }),
+  ]);
+
   console.log('✅ Database seeding completed successfully!');
   console.log('\n📊 Seed Summary:');
   console.log(
@@ -996,6 +1043,7 @@ async function main() {
   console.log(`   🔔 Notifications: ${await prisma.notification.count()}`);
   console.log(`   📊 Lesson Progress: ${await prisma.lessonProgress.count()}`);
   console.log(`   🎯 Quiz Attempts: ${await prisma.quizAttempt.count()}`);
+  console.log(`   📝 Lesson Notes: ${await prisma.lessonNote.count()}`);
 }
 
 main()

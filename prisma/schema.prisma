@@ -82,6 +82,7 @@ model User {
   quizAttempts   QuizAttempt[]
   ratings        Rating[]
   notifications  Notification[]
+  notes          LessonNote[]
 
   @@map("users")
 }
@@ -219,6 +220,7 @@ model Lesson {
   section          Section          @relation(fields: [sectionId], references: [id])
   resources        LessonResource[]
   lessonProgresses LessonProgress[]
+  notes            LessonNote[]
 
   @@map("lessons")
 }
@@ -435,4 +437,21 @@ model Certificate {
   enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
 
   @@map("certificates")
+}
+
+model LessonNote {
+  id        String   @id @default(cuid())
+  content   String
+  timestamp Int      // video timestamp in seconds
+  lessonId  String
+  studentId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson  Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId])
+  @@index([studentId])
+  @@map("lesson_notes")
 }
