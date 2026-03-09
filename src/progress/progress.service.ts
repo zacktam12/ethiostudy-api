@@ -2,6 +2,7 @@ import {
   Injectable,
   NotFoundException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgressStatus } from 'generated/prisma/enums';
@@ -9,6 +10,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class ProgressService {
+  private readonly logger = new Logger(ProgressService.name);
+
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
@@ -105,11 +108,18 @@ export class ProgressService {
     });
 
     if (progress === 100 && enrollment.progress !== 100) {
-      await this.notificationsService.sendCourseCompletion(
-        userId,
-        lesson.section.course.title,
-        courseId,
-      );
+      try {
+        await this.notificationsService.sendCourseCompletion(
+          userId,
+          lesson.section.course.title,
+          courseId,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send course completion notification for course ${courseId} to user ${userId}:`,
+          error,
+        );
+      }
     }
 
     return {

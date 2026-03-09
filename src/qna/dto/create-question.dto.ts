@@ -1,7 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsNotEmpty, IsOptional } from 'class-validator';
 
-export class CreateQuestionDto {
+export class CreateQNAMessageDto {
   @ApiProperty({ example: 'How do I handle Next.js layouts?' })
   @IsString()
   @IsNotEmpty()
