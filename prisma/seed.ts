@@ -28,6 +28,7 @@ async function main() {
 
   // Clear existing data (in correct order due to foreign key constraints)
   console.log('🧹 Clearing existing data...');
+  await prisma.$executeRawUnsafe('DELETE FROM "_UserWishlist";');
   await prisma.lessonAnswer.deleteMany();
   await prisma.lessonQuestion.deleteMany();
   await prisma.lessonNote.deleteMany();
@@ -178,7 +179,11 @@ async function main() {
         expertise: ['Calculus', 'Algebra', 'Statistics', 'Trigonometry'],
         status: VerificationStatus.APPROVED,
         totalEarnings: 12500.75,
-        socialLinks: { twitter: "https://twitter.com/mathprof", linkedin: "https://linkedin.com/in/mathprof", website: "https://mathprof.com" },
+        socialLinks: {
+          twitter: 'https://twitter.com/mathprof',
+          linkedin: 'https://linkedin.com/in/mathprof',
+          website: 'https://mathprof.com',
+        },
       },
     }),
     prisma.teacherProfile.create({
@@ -210,7 +215,10 @@ async function main() {
         ],
         status: VerificationStatus.PENDING,
         totalEarnings: 0,
-        socialLinks: { github: "https://github.com/coderguy", twitter: "https://twitter.com/coderguy" },
+        socialLinks: {
+          github: 'https://github.com/coderguy',
+          twitter: 'https://twitter.com/coderguy',
+        },
       },
     }),
   ]);
@@ -1029,29 +1037,30 @@ async function main() {
     }),
   ]);
 
-
   // ========== CREATE Q&A ==========
   console.log('��� Creating Q&A...');
   const sampleQuestion = await prisma.lessonQuestion.create({
     data: {
       title: 'How do I handle Next.js layouts?',
-      content: 'I\'m confused about when to use client vs server components in layouts.',
+      content:
+        "I'm confused about when to use client vs server components in layouts.",
       lessonId: calculusLessons[0].id,
       courseId: calculusCourse.id,
       authorId: students[0].id,
       upvotes: 1,
       voters: [students[1].id],
-    }
+    },
   });
 
   const sampleAnswer = await prisma.lessonAnswer.create({
     data: {
-      content: 'Layouts preserve state and do not re-render on navigation. Use server components mostly.',
+      content:
+        'Layouts preserve state and do not re-render on navigation. Use server components mostly.',
       questionId: sampleQuestion.id,
       authorId: teachers[0].id,
       upvotes: 2,
-      voters: [students[0].id, students[1].id]
-    }
+      voters: [students[0].id, students[1].id],
+    },
   });
 
   await prisma.lessonAnswer.create({
@@ -1060,28 +1069,28 @@ async function main() {
       questionId: sampleQuestion.id,
       authorId: students[0].id,
       parentAnswerId: sampleAnswer.id,
-    }
+    },
   });
 
   // ========== ADD WISHLISTS ==========
   console.log('⭐ Adding courses to wishlists...');
-  
+
   await prisma.user.update({
     where: { id: students[0].id },
     data: {
       wishlist: {
-        connect: [{ id: pythonCourse.id }, { id: calculusCourse.id }]
-      }
-    }
+        connect: [{ id: pythonCourse.id }, { id: calculusCourse.id }],
+      },
+    },
   });
-  
+
   await prisma.user.update({
     where: { id: students[1].id },
     data: {
       wishlist: {
-        connect: [{ id: physicsCourse.id }]
-      }
-    }
+        connect: [{ id: physicsCourse.id }],
+      },
+    },
   });
 
   console.log('✅ Database seeding completed successfully!');
