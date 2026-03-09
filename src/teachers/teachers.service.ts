@@ -17,9 +17,9 @@ import { PaymentStatus } from '../../generated/prisma/enums';
 export class TeachersService {
   constructor(private prisma: PrismaService) {}
 
-  async getTeacherProfile(userId: string) {
+  async getTeacherProfile(id: string) {
     const teacherProfile = await this.prisma.teacherProfile.findUnique({
-      where: { userId },
+      where: { id },
       include: {
         user: true,
         courses: {
@@ -69,7 +69,7 @@ export class TeachersService {
     return {
       success: true,
       data: {
-        id: teacherProfile.userId,
+        id: teacherProfile.id,
         name: `${teacherProfile.user.firstName} ${teacherProfile.user.lastName}`.trim(),
         title: teacherProfile.headline || 'Instructor',
         avatar:
