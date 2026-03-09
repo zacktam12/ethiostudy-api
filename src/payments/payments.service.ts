@@ -125,7 +125,7 @@ export class PaymentsService {
 
     // 5. Initialize Chapa Payment
     const baseUrl =
-      this.configService.get<string>('APP_URL') || 'http://localhost:3000';
+      this.configService.get<string>('APP_URL') || 'http://localhost:3002';
     const frontendUrl =
       this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
 
