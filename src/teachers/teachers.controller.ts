@@ -10,6 +10,7 @@ import {
   ParseFilePipe,
   MaxFileSizeValidator,
   FileTypeValidator,
+  Param,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -32,12 +33,19 @@ import { User, UserRole } from '../../generated/prisma/client';
 
 @ApiTags('Teachers')
 @Controller('teachers')
-@UseGuards(JwtGuard)
-@ApiBearerAuth()
 export class TeachersController {
   constructor(private readonly teachersService: TeachersService) {}
 
+  @Get(':id/profile')
+  @ApiOperation({ summary: 'Get public teacher profile by ID' })
+  @ApiResponse({ status: 200, description: 'Returns the teacher profile' })
+  async getTeacherProfile(@Param('id') id: string) {
+    return this.teachersService.getTeacherProfile(id);
+  }
+
   @Post('apply')
+  @UseGuards(JwtGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: 'Apply to become a teacher' })
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -64,7 +72,7 @@ export class TeachersController {
         validators: [
           new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }), // 5MB
           // Validates file type using a regex for pdf, jpg, jpeg, png
-          new FileTypeValidator({ fileType: /.(pdf|jpg|jpeg|png)$/ }),
+          new FileTypeValidator({ fileType: /\.(pdf|jpg|jpeg|png)$/ }),
         ],
       }),
     )
@@ -74,12 +82,13 @@ export class TeachersController {
   }
 
   @Get('me/courses')
+  @UseGuards(JwtGuard, RolesGuard)
+  @ApiBearerAuth()
   @ApiOperation({ summary: "Get authenticated teacher's courses" })
   @ApiResponse({
     status: 200,
     description: 'Returns list of courses with stats and pagination',
   })
-  @UseGuards(RolesGuard)
   @Roles(UserRole.TEACHER)
   async getMyCourses(
     @GetUser('id') userId: string,
