@@ -237,12 +237,19 @@ export class PaymentsService {
         });
 
         // Send payment confirmation notification
-        await this.notificationsService.sendPaymentConfirmation(
-          payment.enrollment.studentId,
-          payment.enrollment.course.title,
-          Number(payment.amount),
-          tx_ref,
-        );
+        try {
+          await this.notificationsService.sendPaymentConfirmation(
+            payment.enrollment.studentId,
+            payment.enrollment.course.title,
+            Number(payment.amount),
+            tx_ref,
+          );
+        } catch (error) {
+          this.logger.error(
+            `Failed to send payment confirmation for tx_ref ${tx_ref} to user ${payment.enrollment.studentId}:`,
+            error,
+          );
+        }
 
         return {
           success: true,

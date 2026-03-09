@@ -1,4 +1,8 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
@@ -9,6 +13,8 @@ import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private prisma: PrismaService,
     private jwt: JwtService,
@@ -36,11 +42,18 @@ export class AuthService {
       await this.updateRefreshToken(user.id, tokens.refresh_token);
 
       // Send welcome notification
-      await this.notificationsService.sendWelcomeNotification(
-        user.id,
-        user.firstName,
-        user.email,
-      );
+      try {
+        await this.notificationsService.sendWelcomeNotification(
+          user.id,
+          user.firstName,
+          user.email,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send welcome notification to ${user.email} (${user.id}):`,
+          error,
+        );
+      }
 
       return this.formatAuthResponse(user, tokens);
     } catch (error) {
@@ -150,11 +163,18 @@ export class AuthService {
       });
 
       // Send welcome notification
-      await this.notificationsService.sendWelcomeNotification(
-        user.id,
-        user.firstName,
-        user.email,
-      );
+      try {
+        await this.notificationsService.sendWelcomeNotification(
+          user.id,
+          user.firstName,
+          user.email,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send Google welcome notification to ${user.email} (${user.id}):`,
+          error,
+        );
+      }
     } else if (!user.googleId) {
       // Update existing user with googleId if missing
       user = await this.prisma.user.update({

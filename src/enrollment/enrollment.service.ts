@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { randomUUID } from 'crypto';
@@ -12,6 +13,8 @@ import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class EnrollmentService {
+  private readonly logger = new Logger(EnrollmentService.name);
+
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
@@ -90,11 +93,18 @@ export class EnrollmentService {
     });
 
     // Send course enrollment confirmation notification
-    await this.notificationsService.sendEnrollmentConfirmation(
-      userId,
-      course.title,
-      course.id,
-    );
+    try {
+      await this.notificationsService.sendEnrollmentConfirmation(
+        userId,
+        course.title,
+        course.id,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send enrollment confirmation for course ${course.id} to user ${userId}:`,
+        error,
+      );
+    }
 
     return {
       success: true,
@@ -285,7 +295,9 @@ export class EnrollmentService {
         title: enrollment.course.title,
         thumbnailUrl: enrollment.course.thumbnailUrl,
         teacher: {
-          name: `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`,
+          name: enrollment.course.teacher?.user
+            ? `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`
+            : 'Unknown',
         },
       },
       status: enrollment.status,
