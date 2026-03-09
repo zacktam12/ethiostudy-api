@@ -17,7 +17,6 @@ import { PaymentStatus } from '../../generated/prisma/enums';
 export class TeachersService {
   constructor(private prisma: PrismaService) {}
 
-
   async getTeacherProfile(userId: string) {
     const teacherProfile = await this.prisma.teacherProfile.findUnique({
       where: { userId },
@@ -73,7 +72,9 @@ export class TeachersService {
         id: teacherProfile.userId,
         name: `${teacherProfile.user.firstName} ${teacherProfile.user.lastName}`.trim(),
         title: teacherProfile.headline || 'Instructor',
-        avatar: teacherProfile.user.avatarUrl || 'https://i.pravatar.cc/150?u=' + teacherProfile.userId,
+        avatar:
+          teacherProfile.user.avatarUrl ||
+          'https://i.pravatar.cc/150?u=' + teacherProfile.userId,
         bio: teacherProfile.bio || '',
         stats: {
           totalReviews, // Keep numeric if frontend can handle, else cast to string based on preference. Defaulting to number.

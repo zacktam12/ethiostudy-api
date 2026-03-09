@@ -25,6 +25,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { TeachersService } from './teachers.service';
 import { CreateTeacherApplicationDto } from './dto/create-teacher-application.dto';
 import { GetTeacherCoursesDto } from './dto/get-teacher-courses.dto';
+import { GetTeacherProfileResponseDto } from './dto/get-teacher-profile-response.dto';
 import { GetUser } from '../auth/decorators/get-user.decorators';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -38,7 +39,11 @@ export class TeachersController {
 
   @Get(':id/profile')
   @ApiOperation({ summary: 'Get public teacher profile by ID' })
-  @ApiResponse({ status: 200, description: 'Returns the teacher profile' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns the teacher profile',
+    type: GetTeacherProfileResponseDto,
+  })
   async getTeacherProfile(@Param('id') id: string) {
     return this.teachersService.getTeacherProfile(id);
   }
