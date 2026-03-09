@@ -10,6 +10,7 @@ import * as path from 'path';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateTeacherApplicationDto } from './dto/create-teacher-application.dto';
 import { GetTeacherCoursesDto } from './dto/get-teacher-courses.dto';
+import { UpdateTeacherProfileDto } from './dto/update-teacher-profile.dto';
 import { Prisma, User } from '../../generated/prisma/client';
 import { PaymentStatus } from '../../generated/prisma/enums';
 
@@ -86,6 +87,32 @@ export class TeachersService {
         socialLinks: (teacherProfile.socialLinks as object) || {},
         courses: formattedCourses,
       },
+    };
+  }
+
+  async updateTeacherProfile(userId: string, dto: UpdateTeacherProfileDto) {
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!teacherProfile) {
+      throw new NotFoundException('Teacher profile not found');
+    }
+
+    const updatedProfile = await this.prisma.teacherProfile.update({
+      where: { userId },
+      data: {
+        ...(dto.headline && { headline: dto.headline }),
+        ...(dto.bio && { bio: dto.bio }),
+        ...(dto.expertise && { expertise: dto.expertise }),
+        ...(dto.socialLinks && { socialLinks: dto.socialLinks }),
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Teacher profile updated successfully',
+      data: updatedProfile,
     };
   }
 
