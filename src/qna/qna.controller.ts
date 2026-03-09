@@ -22,7 +22,7 @@ import { GetQuestionsDto } from './dto/get-questions.dto';
 import { CreateAnswerDto } from './dto/create-answer.dto';
 
 @ApiTags('Q&A')
-@Controller('api/v1')
+@Controller()
 export class QnaController {
   constructor(private readonly qnaService: QnaService) {}
 
@@ -50,7 +50,10 @@ export class QnaController {
   }
 
   @ApiOperation({ summary: 'Get all questions for a lesson' })
-  @ApiResponse({ status: 200, description: 'List of questions retrieved successfully.' })
+  @ApiResponse({
+    status: 200,
+    description: 'List of questions retrieved successfully.',
+  })
   @Get('lessons/:lessonId/questions')
   async getQuestions(
     @Param('lessonId') lessonId: string,
@@ -60,7 +63,10 @@ export class QnaController {
   }
 
   @ApiOperation({ summary: 'Toggle upvote for a question' })
-  @ApiResponse({ status: 200, description: 'Returns updated question with new upvotes target.' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns updated question with new upvotes target.',
+  })
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
   @Post('questions/:questionId/upvote')
@@ -95,7 +101,10 @@ export class QnaController {
   }
 
   @ApiOperation({ summary: 'Toggle upvote for an answer' })
-  @ApiResponse({ status: 200, description: 'Returns updated answer with new upvotes target.' })
+  @ApiResponse({
+    status: 200,
+    description: 'Returns updated answer with new upvotes target.',
+  })
   @ApiBearerAuth()
   @UseGuards(JwtGuard)
   @Post('answers/:answerId/upvote')
