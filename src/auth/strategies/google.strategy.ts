@@ -6,9 +6,16 @@ import { ConfigService } from '@nestjs/config';
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
   constructor(config: ConfigService) {
+    const clientID = config.get<string>('GOOGLE_CLIENT_ID');
+    const clientSecret = config.get<string>('GOOGLE_CLIENT_SECRET');
+
+    if (!clientID || !clientSecret) {
+      throw new Error('Missing Google OAuth configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set');
+    }
+
     super({
-      clientID: config.get<string>('GOOGLE_CLIENT_ID') || 'test',
-      clientSecret: config.get<string>('GOOGLE_CLIENT_SECRET') || 'test',
+      clientID,
+      clientSecret,
       callbackURL:
         config.get<string>('GOOGLE_CALLBACK_URL') ||
         'http://localhost:3002/api/v1/auth/google/callback',
@@ -23,8 +30,14 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     done: VerifyCallback,
   ): Promise<any> {
     const { name, emails, id, photos } = profile;
+    const email = emails?.[0]?.value;
+
+    if (!email) {
+      return done(new Error('No email found in Google profile for authentication'), false);
+    }
+
     const user = {
-      email: emails?.[0]?.value,
+      email,
       firstName: name?.givenName,
       lastName: name?.familyName,
       picture: photos?.[0]?.value,
