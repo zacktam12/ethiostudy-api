@@ -17,7 +17,7 @@ import {
 } from '@nestjs/swagger';
 import { QnaService } from './qna.service';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
-import { CreateQuestionDto } from './dto/create-question.dto';
+import { CreateQNAMessageDto } from './dto/create-qna-message.dto';
 import { GetQuestionsDto } from './dto/get-questions.dto';
 import { CreateAnswerDto } from './dto/create-answer.dto';
 
@@ -33,7 +33,7 @@ export class QnaController {
   @Post('lessons/:lessonId/questions')
   async createQuestion(
     @Param('lessonId') lessonId: string,
-    @Body() body: CreateQuestionDto,
+    @Body() body: CreateQNAMessageDto,
     @Req() req: any,
   ) {
     const authorId = req.user?.id;
