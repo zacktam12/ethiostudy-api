@@ -102,10 +102,10 @@ export class TeachersService {
     const updatedProfile = await this.prisma.teacherProfile.update({
       where: { userId },
       data: {
-        ...(dto.headline && { headline: dto.headline }),
-        ...(dto.bio && { bio: dto.bio }),
-        ...(dto.expertise && { expertise: dto.expertise }),
-        ...(dto.socialLinks && { socialLinks: dto.socialLinks }),
+        ...(dto.headline !== undefined && { headline: dto.headline }),
+        ...(dto.bio !== undefined && { bio: dto.bio }),
+        ...(dto.expertise !== undefined && { expertise: dto.expertise }),
+        ...(dto.socialLinks !== undefined && { socialLinks: dto.socialLinks }),
       },
     });
 
