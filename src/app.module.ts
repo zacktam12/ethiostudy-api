@@ -27,7 +27,7 @@ import { AdminModule } from './admin/admin.module';
 import { SearchModule } from './search/search.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { LessonNotesModule } from './lesson-notes/lesson-notes.module';
-
+import { QnaModule } from './qna/qna.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -62,6 +62,7 @@ import { LessonNotesModule } from './lesson-notes/lesson-notes.module';
     SearchModule,
     NotificationsModule,
     LessonNotesModule,
+    QnaModule,
   ],
   providers: [
     {

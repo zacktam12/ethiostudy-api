@@ -83,6 +83,8 @@ model User {
   ratings        Rating[]
   notifications  Notification[]
   notes          LessonNote[]
+  lessonQuestions LessonQuestion[]
+  lessonAnswers  LessonAnswer[]
 
   @@map("users")
 }
@@ -221,6 +223,7 @@ model Lesson {
   resources        LessonResource[]
   lessonProgresses LessonProgress[]
   notes            LessonNote[]
+  questions        LessonQuestion[]
 
   @@map("lessons")
 }
@@ -454,4 +457,39 @@ model LessonNote {
   @@index([lessonId])
   @@index([studentId])
   @@map("lesson_notes")
+}
+
+model LessonQuestion {
+  id          String         @id @default(cuid())
+  title       String
+  content     String
+  lessonId    String
+  sectionId   String?
+  courseId    String?
+  authorId    String
+  upvotes     Int            @default(0)
+  answers     LessonAnswer[]
+  voters      String[]       @default([]) // store userIds who upvoted
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  author      User           @relation(fields: [authorId], references: [id])
+  lesson      Lesson         @relation(fields: [lessonId], references: [id])
+}
+
+model LessonAnswer {
+  id             String         @id @default(cuid())
+  content        String
+  upvotes        Int            @default(0)
+  questionId     String
+  authorId       String
+  parentAnswerId String?        // optional, for nested replies
+  replies        LessonAnswer[] @relation("AnswerReplies")
+  parentAnswer   LessonAnswer?  @relation("AnswerReplies", fields: [parentAnswerId], references: [id])
+  voters         String[]       @default([]) // store userIds who upvoted
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  question       LessonQuestion @relation(fields: [questionId], references: [id])
+  author         User           @relation(fields: [authorId], references: [id])
 }
