@@ -10,6 +10,13 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
+  // Enable CORS
+  app.enableCors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
+    credentials: true,
+  });
+
   // Swagger Documentation Setup
   const config = new DocumentBuilder()
     .setTitle('EthioStudy API')
@@ -29,6 +36,6 @@ async function bootstrap() {
   );
 
   app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3002);
 }
 bootstrap();

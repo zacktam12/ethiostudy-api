@@ -54,7 +54,8 @@ export class AuthService {
     });
 
     // if user does not exist throw exception
-    if (!user) throw new ForbiddenException('Credentials incorrect');
+    if (!user || !user.password)
+      throw new ForbiddenException('Credentials incorrect');
 
     // compare password
     const pwMatches = await argon.verify(user.password, dto.password);
@@ -109,6 +110,47 @@ export class AuthService {
         hashedRefreshToken: hash,
       },
     });
+  }
+
+  async googleLogin(req) {
+    if (!req.user) {
+      throw new ForbiddenException('No user from google');
+    }
+
+    // Check if user exists
+    let user = await this.prisma.user.findUnique({
+      where: { googleId: req.user.googleId },
+    });
+
+    if (!user) {
+      user = await this.prisma.user.findUnique({
+        where: { email: req.user.email },
+      });
+    }
+
+    if (!user) {
+      // Create new user if they don't exist
+      user = await this.prisma.user.create({
+        data: {
+          email: req.user.email,
+          firstName: req.user.firstName || 'Google',
+          lastName: req.user.lastName || 'User',
+          googleId: req.user.googleId,
+          avatarUrl: req.user.picture,
+        },
+      });
+    } else if (!user.googleId) {
+      // Update existing user with googleId if missing
+      user = await this.prisma.user.update({
+        where: { email: user.email },
+        data: { googleId: req.user.googleId },
+      });
+    }
+
+    const tokens = await this.getTokens(user.id, user.email, user.role);
+    await this.updateRefreshToken(user.id, tokens.refresh_token);
+
+    return this.formatAuthResponse(user, tokens);
   }
 
   async getTokens(
