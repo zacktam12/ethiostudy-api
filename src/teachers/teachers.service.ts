@@ -77,7 +77,7 @@ export class TeachersService {
           'https://i.pravatar.cc/150?u=' + teacherProfile.userId,
         bio: teacherProfile.bio || '',
         stats: {
-          totalReviews, // Keep numeric if frontend can handle, else cast to string based on preference. Defaulting to number.
+          totalReviews, 
           totalStudents,
           activeCourses,
           averageRating,
