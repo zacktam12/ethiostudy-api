@@ -178,6 +178,7 @@ async function main() {
         expertise: ['Calculus', 'Algebra', 'Statistics', 'Trigonometry'],
         status: VerificationStatus.APPROVED,
         totalEarnings: 12500.75,
+        socialLinks: { twitter: "https://twitter.com/mathprof", linkedin: "https://linkedin.com/in/mathprof", website: "https://mathprof.com" },
       },
     }),
     prisma.teacherProfile.create({
@@ -209,6 +210,7 @@ async function main() {
         ],
         status: VerificationStatus.PENDING,
         totalEarnings: 0,
+        socialLinks: { github: "https://github.com/coderguy", twitter: "https://twitter.com/coderguy" },
       },
     }),
   ]);
@@ -1029,7 +1031,7 @@ async function main() {
 
 
   // ========== CREATE Q&A ==========
-  console.log('í´§ Creating Q&A...');
+  console.log('ï¿½ï¿½ï¿½ Creating Q&A...');
   const sampleQuestion = await prisma.lessonQuestion.create({
     data: {
       title: 'How do I handle Next.js layouts?',

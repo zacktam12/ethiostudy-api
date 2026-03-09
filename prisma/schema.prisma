@@ -95,6 +95,7 @@ model TeacherProfile {
   headline      String?
   bio           String?
   expertise     String[]
+  socialLinks   Json? // Flexible JSON object for social links (e.g. { "twitter": "...", "github": "..." })
   totalEarnings Float              @default(0)
   status        VerificationStatus @default(PENDING)
   createdAt     DateTime           @default(now())

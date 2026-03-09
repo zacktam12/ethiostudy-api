@@ -17,6 +17,78 @@ import { PaymentStatus } from '../../generated/prisma/enums';
 export class TeachersService {
   constructor(private prisma: PrismaService) {}
 
+  async getTeacherProfile(id: string) {
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { id },
+      include: {
+        user: true,
+        courses: {
+          where: { status: 'PUBLISHED' },
+          include: {
+            category: true,
+          },
+        },
+      },
+    });
+
+    if (!teacherProfile) {
+      throw new NotFoundException('Teacher not found');
+    }
+
+    const activeCourses = teacherProfile.courses.length;
+    const totalStudents = teacherProfile.courses.reduce(
+      (sum, course) => sum + course.totalEnrollments,
+      0,
+    );
+    const totalReviews = teacherProfile.courses.reduce(
+      (sum, course) => sum + course.totalReviews,
+      0,
+    );
+
+    const totalRatingsSum = teacherProfile.courses.reduce(
+      (sum, course) => sum + course.totalRating * course.totalReviews,
+      0,
+    );
+    const averageRating =
+      totalReviews > 0 ? (totalRatingsSum / totalReviews).toFixed(1) : 0;
+
+    const formattedCourses = teacherProfile.courses.map((course) => ({
+      id: course.id,
+      title: course.title,
+      thumbnail: course.thumbnailUrl || '',
+      category: course.category?.name || 'Uncategorized',
+      rating: course.totalRating,
+      reviewsCount: course.totalReviews,
+      studentsCount: course.totalEnrollments,
+      price: course.discountPrice != null ? course.discountPrice : course.price,
+      originalPrice: course.discountPrice != null ? course.price : undefined,
+      isPopular: course.totalEnrollments >= 100,
+      isTopRated: course.totalRating >= 4.5,
+    }));
+
+    return {
+      success: true,
+      data: {
+        id: teacherProfile.id,
+        name: `${teacherProfile.user.firstName} ${teacherProfile.user.lastName}`.trim(),
+        title: teacherProfile.headline || 'Instructor',
+        avatar:
+          teacherProfile.user.avatarUrl ||
+          'https://i.pravatar.cc/150?u=' + teacherProfile.userId,
+        bio: teacherProfile.bio || '',
+        stats: {
+          totalReviews, 
+          totalStudents,
+          activeCourses,
+          averageRating,
+        },
+        expertise: teacherProfile.expertise || [],
+        socialLinks: (teacherProfile.socialLinks as object) || {},
+        courses: formattedCourses,
+      },
+    };
+  }
+
   async getTeacherCourses(userId: string, dto: GetTeacherCoursesDto) {
     const teacher = await this.prisma.teacherProfile.findUnique({
       where: { userId },
