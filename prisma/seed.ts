@@ -1063,6 +1063,27 @@ async function main() {
     }
   });
 
+  // ========== ADD WISHLISTS ==========
+  console.log('⭐ Adding courses to wishlists...');
+  
+  await prisma.user.update({
+    where: { id: students[0].id },
+    data: {
+      wishlist: {
+        connect: [{ id: pythonCourse.id }, { id: calculusCourse.id }]
+      }
+    }
+  });
+  
+  await prisma.user.update({
+    where: { id: students[1].id },
+    data: {
+      wishlist: {
+        connect: [{ id: physicsCourse.id }]
+      }
+    }
+  });
+
   console.log('✅ Database seeding completed successfully!');
   console.log('\n📊 Seed Summary:');
   console.log(
