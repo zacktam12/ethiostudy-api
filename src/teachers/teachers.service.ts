@@ -74,22 +74,15 @@ export class TeachersService {
         name: `${teacherProfile.user.firstName} ${teacherProfile.user.lastName}`.trim(),
         title: teacherProfile.headline || 'Instructor',
         avatar: teacherProfile.user.avatarUrl || 'https://i.pravatar.cc/150?u=' + teacherProfile.userId,
-        location: 'Addis Ababa, Ethiopia',
-        educationLabel: 'Expert Instructor',
-        bio: teacherProfile.bio || 'Passionate educator.',
+        bio: teacherProfile.bio || '',
         stats: {
-          totalReviews: totalReviews.toString(),
-          totalStudents: totalStudents.toString(),
-          activeCourses: activeCourses.toString(),
-          averageRating: averageRating.toString(),
-          experience: '5+ years',
+          totalReviews, // Keep numeric if frontend can handle, else cast to string based on preference. Defaulting to number.
+          totalStudents,
+          activeCourses,
+          averageRating,
         },
         expertise: teacherProfile.expertise || [],
-        socialLinks: {
-          website: '',
-          twitter: '',
-          linkedin: '',
-        },
+        socialLinks: (teacherProfile.socialLinks as object) || {},
         courses: formattedCourses,
       },
     };
