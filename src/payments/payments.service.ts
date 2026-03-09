@@ -13,6 +13,8 @@ import { PaymentStatus } from '../../generated/prisma/enums';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
+import { NotificationsService } from '../notifications/notifications.service';
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
@@ -21,6 +23,7 @@ export class PaymentsService {
     private readonly chapaService: ChapaService,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async initializePayment(user: User, dto: InitializePaymentDto) {
@@ -164,7 +167,11 @@ export class PaymentsService {
     // Check if payment exists
     const payment = await this.prisma.payment.findUnique({
       where: { chapaTxRef: tx_ref },
-      include: { enrollment: true },
+      include: {
+        enrollment: {
+          include: { course: true },
+        },
+      },
     });
 
     if (!payment) {
@@ -228,6 +235,14 @@ export class PaymentsService {
             },
           });
         });
+
+        // Send payment confirmation notification
+        await this.notificationsService.sendPaymentConfirmation(
+          payment.enrollment.studentId,
+          payment.enrollment.course.title,
+          Number(payment.amount),
+          tx_ref,
+        );
 
         return {
           success: true,

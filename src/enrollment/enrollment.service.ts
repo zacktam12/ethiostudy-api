@@ -8,10 +8,14 @@ import { PrismaService } from '../prisma/prisma.service';
 import { randomUUID } from 'crypto';
 import { ProgressStatus } from 'generated/prisma/enums';
 import { ListEnrollmentsDto } from './dto/list-enrollments.dto';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class EnrollmentService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
 
   async enroll(courseId: string, userId: string) {
     const course = await this.prisma.course.findUnique({
@@ -85,6 +89,13 @@ export class EnrollmentService {
       return newEnrollment;
     });
 
+    // Send course enrollment confirmation notification
+    await this.notificationsService.sendEnrollmentConfirmation(
+      userId,
+      course.title,
+      course.id,
+    );
+
     return {
       success: true,
       message: 'Enrollment successful',
@@ -98,7 +109,7 @@ export class EnrollmentService {
     };
   }
 
-    // PAID ENROLLMENT
+  // PAID ENROLLMENT
   private async handlePaidEnrollment(course: any, userId: string) {
     const txRef = `tx_${randomUUID()}`;
 
@@ -151,11 +162,7 @@ export class EnrollmentService {
     };
   }
 
-
-   async getEnrollmentProgress(
-    enrollmentId: string,
-    userId: string,
-  ) {
+  async getEnrollmentProgress(enrollmentId: string, userId: string) {
     // Fetch enrollment
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
@@ -191,10 +198,7 @@ export class EnrollmentService {
 
     // Map lesson progress
     const lessonProgressMap = new Map(
-      enrollment.lessonProgress.map((lp) => [
-        lp.lessonId,
-        lp,
-      ]),
+      enrollment.lessonProgress.map((lp) => [lp.lessonId, lp]),
     );
 
     const detailedLessons = lessons.map((lesson) => {
@@ -210,10 +214,9 @@ export class EnrollmentService {
     });
 
     // Calculate completed lessons
-    const completedLessons =
-      enrollment.lessonProgress.filter(
-        (lp) => lp.status === ProgressStatus.COMPLETED,
-      ).length;
+    const completedLessons = enrollment.lessonProgress.filter(
+      (lp) => lp.status === ProgressStatus.COMPLETED,
+    ).length;
 
     // Calculate time spent
     const timeSpent = enrollment.lessonProgress.reduce(
@@ -225,9 +228,7 @@ export class EnrollmentService {
     const progress =
       totalLessons === 0
         ? 0
-        : Math.round(
-            (completedLessons / totalLessons) * 100,
-          );
+        : Math.round((completedLessons / totalLessons) * 100);
 
     return {
       success: true,
@@ -242,72 +243,67 @@ export class EnrollmentService {
       },
     };
   }
-async listEnrollments(
-  userId: string,
-  query: ListEnrollmentsDto,
-) {
-  const page = query.page || 1;
-  const limit = query.limit || 10;
-  const skip = (page - 1) * limit;
+  async listEnrollments(userId: string, query: ListEnrollmentsDto) {
+    const page = query.page || 1;
+    const limit = query.limit || 10;
+    const skip = (page - 1) * limit;
 
-  const where: any = {
-    studentId: userId,
-  };
+    const where: any = {
+      studentId: userId,
+    };
 
-  if (query.status) {
-    where.status = query.status;
-  }
+    if (query.status) {
+      where.status = query.status;
+    }
 
-  const total = await this.prisma.enrollment.count({
-    where,
-  });
+    const total = await this.prisma.enrollment.count({
+      where,
+    });
 
-  const enrollments = await this.prisma.enrollment.findMany({
-    where,
-    skip,
-    take: limit,
-    orderBy: { createdAt: 'desc' },
-    include: {
-      course: {
-        include: {
-          teacher: {
-            include: {
-              user: true, 
+    const enrollments = await this.prisma.enrollment.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        course: {
+          include: {
+            teacher: {
+              include: {
+                user: true,
+              },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  const formatted = enrollments.map((enrollment) => ({
-    id: enrollment.id,
-    course: {
-      id: enrollment.course.id,
-      title: enrollment.course.title,
-      thumbnailUrl: enrollment.course.thumbnailUrl,
-      teacher: {
-        name: `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`,
+    const formatted = enrollments.map((enrollment) => ({
+      id: enrollment.id,
+      course: {
+        id: enrollment.course.id,
+        title: enrollment.course.title,
+        thumbnailUrl: enrollment.course.thumbnailUrl,
+        teacher: {
+          name: `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`,
+        },
       },
-    },
-    status: enrollment.status,
-    progress: enrollment.progress,
-    enrolledAt: enrollment.createdAt,
-    lastAccessedAt: enrollment.updatedAt, 
-  }));
+      status: enrollment.status,
+      progress: enrollment.progress,
+      enrolledAt: enrollment.createdAt,
+      lastAccessedAt: enrollment.updatedAt,
+    }));
 
-  return {
-    success: true,
-    data: {
-      enrollments: formatted,
-      pagination: {
-        total,
-        page,
-        limit,
+    return {
+      success: true,
+      data: {
+        enrollments: formatted,
+        pagination: {
+          total,
+          page,
+          limit,
+        },
       },
-    },
-  };
-}
-
-
+    };
+  }
 }

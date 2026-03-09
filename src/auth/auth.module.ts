@@ -6,8 +6,10 @@ import { JwtStrategy } from './strategies/jwt.strategy';
 import { RefreshTokenStrategy } from './strategies/refresh-token.strategy';
 import { GoogleStrategy } from './strategies/google.strategy';
 
+import { NotificationsModule } from '../notifications/notifications.module';
+
 @Module({
-  imports: [JwtModule.register({})],
+  imports: [JwtModule.register({}), NotificationsModule],
   controllers: [AuthController],
   providers: [AuthService, JwtStrategy, RefreshTokenStrategy, GoogleStrategy],
 })

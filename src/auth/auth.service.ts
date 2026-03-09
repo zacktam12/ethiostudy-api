@@ -2,6 +2,7 @@ import { ForbiddenException, Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
+import { NotificationsService } from '../notifications/notifications.service';
 import { SignupDto, SigninDto } from './dto/auth.dto';
 import * as argon from 'argon2';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
@@ -12,6 +13,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwt: JwtService,
     private config: ConfigService,
+    private notificationsService: NotificationsService,
   ) {}
 
   async signup(dto: SignupDto) {
@@ -32,6 +34,13 @@ export class AuthService {
 
       const tokens = await this.getTokens(user.id, user.email, user.role);
       await this.updateRefreshToken(user.id, tokens.refresh_token);
+
+      // Send welcome notification
+      await this.notificationsService.sendWelcomeNotification(
+        user.id,
+        user.firstName,
+        user.email,
+      );
 
       return this.formatAuthResponse(user, tokens);
     } catch (error) {
@@ -139,6 +148,13 @@ export class AuthService {
           avatarUrl: req.user.picture,
         },
       });
+
+      // Send welcome notification
+      await this.notificationsService.sendWelcomeNotification(
+        user.id,
+        user.firstName,
+        user.email,
+      );
     } else if (!user.googleId) {
       // Update existing user with googleId if missing
       user = await this.prisma.user.update({

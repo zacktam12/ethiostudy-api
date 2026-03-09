@@ -5,11 +5,14 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgressStatus } from 'generated/prisma/enums';
-
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class ProgressService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
 
   async markLessonComplete(
     lessonId: string,
@@ -43,9 +46,7 @@ export class ProgressService {
     });
 
     if (!enrollment || enrollment.status !== 'active') {
-      throw new ForbiddenException(
-        'You are not enrolled in this course',
-      );
+      throw new ForbiddenException('You are not enrolled in this course');
     }
 
     // Update lesson progress
@@ -99,10 +100,17 @@ export class ProgressService {
       where: { id: enrollment.id },
       data: {
         progress,
-        completedAt:
-          progress === 100 ? new Date() : undefined,
+        completedAt: progress === 100 ? new Date() : undefined,
       },
     });
+
+    if (progress === 100 && enrollment.progress !== 100) {
+      await this.notificationsService.sendCourseCompletion(
+        userId,
+        lesson.section.course.title,
+        courseId,
+      );
+    }
 
     return {
       success: true,
