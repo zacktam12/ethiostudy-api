@@ -28,6 +28,8 @@ async function main() {
 
   // Clear existing data (in correct order due to foreign key constraints)
   console.log('ðŸ§¹ Clearing existing data...');
+  await prisma.lessonAnswer.deleteMany();
+  await prisma.lessonQuestion.deleteMany();
   await prisma.lessonNote.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.rating.deleteMany();
@@ -1024,6 +1026,40 @@ async function main() {
       },
     }),
   ]);
+
+
+  // ========== CREATE Q&A ==========
+  console.log('í´§ Creating Q&A...');
+  const sampleQuestion = await prisma.lessonQuestion.create({
+    data: {
+      title: 'How do I handle Next.js layouts?',
+      content: 'I\'m confused about when to use client vs server components in layouts.',
+      lessonId: calculusLessons[0].id,
+      courseId: calculusCourse.id,
+      authorId: students[0].id,
+      upvotes: 1,
+      voters: [students[1].id],
+    }
+  });
+
+  const sampleAnswer = await prisma.lessonAnswer.create({
+    data: {
+      content: 'Layouts preserve state and do not re-render on navigation. Use server components mostly.',
+      questionId: sampleQuestion.id,
+      authorId: teachers[0].id,
+      upvotes: 2,
+      voters: [students[0].id, students[1].id]
+    }
+  });
+
+  await prisma.lessonAnswer.create({
+    data: {
+      content: 'Thanks for clarifying!',
+      questionId: sampleQuestion.id,
+      authorId: students[0].id,
+      parentAnswerId: sampleAnswer.id,
+    }
+  });
 
   console.log('âœ… Database seeding completed successfully!');
   console.log('\nðŸ“Š Seed Summary:');
