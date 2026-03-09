@@ -105,6 +105,110 @@ export class UsersService {
     };
   }
 
+  async addToWishlist(userId: string, courseId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+    });
+    if (!course) throw new NotFoundException('Course not found');
+
+    const updatedUser = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        wishlist: {
+          connect: { id: courseId },
+        },
+      },
+      include: {
+        _count: {
+          select: { wishlist: true },
+        },
+      },
+    });
+
+    return {
+      message: 'Course added to wishlist.',
+      wishlistCount: updatedUser._count.wishlist,
+    };
+  }
+
+  async removeFromWishlist(userId: string, courseId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+    });
+    if (!user) throw new NotFoundException('User not found');
+
+    const updatedUser = await this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        wishlist: {
+          disconnect: { id: courseId },
+        },
+      },
+      include: {
+        _count: {
+          select: { wishlist: true },
+        },
+      },
+    });
+
+    return {
+      message: 'Course removed from wishlist.',
+      wishlistCount: updatedUser._count.wishlist,
+    };
+  }
+
+  async getWishlist(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: {
+        wishlist: {
+          include: {
+            teacher: {
+              include: { user: true },
+            },
+            category: true,
+          },
+        },
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    const courses = user.wishlist.map((course) => ({
+      id: course.id,
+      title: course.title,
+      shortDescription: course.shortDescription,
+      slug: course.slug,
+      price: course.price,
+      discountPrice: course.discountPrice,
+      rating: course.totalRating,
+      enrollments: course.totalEnrollments,
+      thumbnailUrl: course.thumbnailUrl,
+      teacher: {
+        name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`.trim(),
+        headline: course.teacher.headline || 'Instructor',
+      },
+      educationalLevel: course.educationalLevel,
+      category: {
+        name: course.category?.name || 'Uncategorized',
+        slug: course.category?.slug || 'uncategorized',
+      },
+      isInWishlist: true,
+    }));
+
+    return {
+      success: true,
+      data: {
+        courses,
+      },
+    };
+  }
+
   private async uploadAvatar(file: Express.Multer.File, userId: string) {
     if (!file) {
       throw new BadRequestException('No file provided');

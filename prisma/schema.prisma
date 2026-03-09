@@ -85,6 +85,7 @@ model User {
   notes           LessonNote[]
   lessonQuestions LessonQuestion[]
   lessonAnswers   LessonAnswer[]
+  wishlist        Course[]         @relation("UserWishlist")
 
   @@map("users")
 }
@@ -177,6 +178,7 @@ model Course {
   sections    Section[]
   enrollments Enrollment[]
   ratings     Rating[]
+  wishlistUsers User[]     @relation("UserWishlist")
 
   // Indexes for performance optimization
   @@index([teacherId])
