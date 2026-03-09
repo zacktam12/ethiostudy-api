@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { QnaController } from './qna.controller';
+import { QnaService } from './qna.service';
 
 describe('QnaController', () => {
   let controller: QnaController;
@@ -7,6 +8,12 @@ describe('QnaController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [QnaController],
+      providers: [
+        {
+          provide: QnaService,
+          useValue: {},
+        }
+      ],
     }).compile();
 
     controller = module.get<QnaController>(QnaController);

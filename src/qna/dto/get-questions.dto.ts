@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsString, IsOptional, IsInt, Min } from 'class-validator';
+import { IsString, IsOptional, IsInt, Min, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
 
 export class GetQuestionsDto {
@@ -20,10 +20,12 @@ export class GetQuestionsDto {
   @ApiPropertyOptional({ enum: ['lesson', 'section', 'course'], example: 'lesson' })
   @IsString()
   @IsOptional()
+  @IsIn(["lesson", "section", "course"])
   scope?: string;
 
   @ApiPropertyOptional({ enum: ['recent', 'popular', 'unanswered'], example: 'recent' })
   @IsString()
   @IsOptional()
+  @IsIn(["recent", "popular", "unanswered"])
   sortBy?: string;
 }

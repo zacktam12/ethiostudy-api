@@ -1029,7 +1029,7 @@ async function main() {
 
 
   // ========== CREATE Q&A ==========
-  console.log('ï¿½ï¿½ï¿½ Creating Q&A...');
+  console.log('í´§ Creating Q&A...');
   const sampleQuestion = await prisma.lessonQuestion.create({
     data: {
       title: 'How do I handle Next.js layouts?',
