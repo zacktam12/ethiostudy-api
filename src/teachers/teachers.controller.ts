@@ -10,6 +10,7 @@ import {
   ParseFilePipe,
   MaxFileSizeValidator,
   FileTypeValidator,
+  Patch,
   Param,
 } from '@nestjs/common';
 import {
@@ -24,6 +25,7 @@ import 'multer';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { TeachersService } from './teachers.service';
 import { CreateTeacherApplicationDto } from './dto/create-teacher-application.dto';
+import { UpdateTeacherProfileDto } from './dto/update-teacher-profile.dto';
 import { GetTeacherCoursesDto } from './dto/get-teacher-courses.dto';
 import { GetTeacherProfileResponseDto } from './dto/get-teacher-profile-response.dto';
 import { GetUser } from '../auth/decorators/get-user.decorators';
@@ -84,6 +86,22 @@ export class TeachersController {
     document: Express.Multer.File,
   ) {
     return this.teachersService.applyForTeacher(user, dto, document);
+  }
+
+  @Patch('me/profile')
+  @UseGuards(JwtGuard, RolesGuard)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Update authenticated teacher profile' })
+  @ApiResponse({
+    status: 200,
+    description: 'Teacher profile updated successfully',
+  })
+  @Roles(UserRole.TEACHER)
+  async updateTeacherProfile(
+    @GetUser('id') userId: string,
+    @Body() dto: UpdateTeacherProfileDto,
+  ) {
+    return this.teachersService.updateTeacherProfile(userId, dto);
   }
 
   @Get('me/courses')
