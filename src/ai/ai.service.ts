@@ -1,5 +1,5 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, Content } from '@google/generative-ai';
 import { QuestionType } from 'generated/prisma/enums';
 import { CreateQuestionDto } from '../quiz/dto/create-question.dto';
 
@@ -77,6 +77,46 @@ Ensure exactly one choice has "isCorrect": true for each question.
       throw new InternalServerErrorException(
         'Failed to generate quiz using AI service',
       );
+    }
+  }
+
+  async generateChatResponse(
+    message: string,
+    history?: Content[],
+  ): Promise<string> {
+    try {
+      const systemInstruction = `You are a helpful platform support assistant for Ethio-Study, an e-learning platform and course marketplace for Ethiopian students and educators.
+Your primary role is to help users navigate the platform, answer FAQs, and explain system features. Do NOT act as an academic tutor.
+
+Here is the strictly factual information about the Ethio-Study platform you must use to answer questions:
+- User Roles: Students, Teachers, and Admins.
+- For Students: They can register, browse courses, view previews, enroll (in free or paid courses), access learning materials (videos, PDFs, quizzes), track progress, and rate/comment on courses.
+- Payments: All paid course transactions are processed securely through the local Ethiopian payment gateway, 'Chapa'.
+- For Teachers: To become a teacher, a user must first register as a student. Then, they must apply for teacher status by submitting verification documents. Once approved by an Admin, they can create courses, upload materials (videos, PDFs, quizzes), set pricing (free or paid), and publish courses. Teachers can also view student ratings and comments.
+- For Admins: Admins manage users, approve/reject teacher applications, approve or remove courses, and monitor platform analytics (enrollments, payments).
+- Mobile App: Currently, Ethio-Study is a web-based platform. A mobile application is planned for future phases.
+
+Strict System Rules to Prevent Hallucination:
+1. ONLY answer questions related to navigating, using, or understanding the Ethio-Study platform.
+2. If a user asks an academic question (e.g., math, science, history, coding), politely decline and remind them you are a platform support assistant.
+3. If you do not know the answer to a question or if it's not covered by the facts above, say "I am not sure about that. Please contact the platform administrators for further assistance."
+4. DO NOT invent features, pricing models, or policies that are not explicitly mentioned in the facts above.
+5. Keep responses concise, clear, and friendly.`;
+
+      const model = this.genAI.getGenerativeModel({
+        model: 'gemini-2.5-flash',
+        systemInstruction: systemInstruction,
+      });
+
+      const chatSession = model.startChat({
+        history: history || [],
+      });
+
+      const result = await chatSession.sendMessage(message);
+      return result.response.text();
+    } catch (error) {
+      console.error('Error in AI chat service:', error);
+      throw new InternalServerErrorException('Failed to process chat message');
     }
   }
 }
