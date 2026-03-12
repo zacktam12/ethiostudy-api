@@ -53,23 +53,6 @@ export class AuthService {
         },
       });
 
-      const tokens = await this.getTokens(user.id, user.email, user.role);
-      await this.updateRefreshToken(user.id, tokens.refresh_token);
-
-      // Send welcome notification
-      try {
-        await this.notificationsService.sendWelcomeNotification(
-          user.id,
-          user.firstName,
-          user.email,
-        );
-      } catch (error) {
-        this.logger.error(
-          `Failed to send welcome notification to ${user.email} (${user.id}):`,
-          error,
-        );
-      }
-
       // Send verification email
       try {
         await this.notificationsService.sendVerificationEmail(
@@ -84,7 +67,8 @@ export class AuthService {
         );
       }
 
-      return this.formatAuthResponse(user, tokens);
+      const { password, ...userWithoutPassword } = user;
+      return userWithoutPassword;
     } catch (error) {
       if (
         error instanceof PrismaClientKnownRequestError &&
@@ -113,6 +97,9 @@ export class AuthService {
 
     // if password incorrect throw exception
     if (!pwMatches) throw new ForbiddenException('Credentials incorrect');
+
+    if (!user.isEmailVerified)
+      throw new ForbiddenException('Email not verified');
 
     const tokens = await this.getTokens(user.id, user.email, user.role);
     await this.updateRefreshToken(user.id, tokens.refresh_token);
@@ -268,7 +255,7 @@ export class AuthService {
       throw new BadRequestException('Verification token has expired');
     }
 
-    await this.prisma.user.update({
+    const updatedUser = await this.prisma.user.update({
       where: {
         id: user.id,
       },
@@ -279,10 +266,28 @@ export class AuthService {
       },
     });
 
-    return {
-      success: true,
-      message: 'Email verified successfully',
-    };
+    // Send welcome notification
+    try {
+      await this.notificationsService.sendWelcomeNotification(
+        updatedUser.id,
+        updatedUser.firstName,
+        updatedUser.email,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send welcome notification to ${updatedUser.email} (${updatedUser.id}):`,
+        error,
+      );
+    }
+
+    const tokens = await this.getTokens(
+      updatedUser.id,
+      updatedUser.email,
+      updatedUser.role,
+    );
+    await this.updateRefreshToken(updatedUser.id, tokens.refresh_token);
+
+    return this.formatAuthResponse(updatedUser, tokens);
   }
 
   async resendVerificationEmail(dto: ResendVerificationEmailDto) {
