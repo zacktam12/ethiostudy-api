@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -54,16 +55,15 @@ export class AuthService {
       });
 
       // Send verification email
-      try {
-        await this.notificationsService.sendVerificationEmail(
-          user.email,
-          user.firstName,
-          verificationToken,
-        );
-      } catch (error) {
+      const emailSent = await this.notificationsService.sendVerificationEmail(
+        user.email,
+        user.firstName,
+        verificationToken,
+      );
+
+      if (!emailSent) {
         this.logger.error(
-          `Failed to send verification email to ${user.email} (${user.id}):`,
-          error,
+          `Failed to send verification email to ${user.email} (${user.id})`,
         );
       }
 
@@ -318,15 +318,24 @@ export class AuthService {
 
     // Send verification email
     try {
-      await this.notificationsService.sendVerificationEmail(
+      const emailSent = await this.notificationsService.sendVerificationEmail(
         user.email,
         user.firstName,
         verificationToken,
       );
+
+      if (!emailSent) {
+        throw new InternalServerErrorException(
+          'Failed to send verification email',
+        );
+      }
     } catch (error) {
       this.logger.error(
         `Failed to send verification email to ${user.email} (${user.id}):`,
         error,
+      );
+      throw new InternalServerErrorException(
+        'Failed to send verification email. Please try again later.',
       );
     }
 

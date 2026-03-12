@@ -364,7 +364,7 @@ export class NotificationsService {
     email: string,
     userName: string,
     token: string,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const frontendUrl =
         this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
@@ -416,9 +416,12 @@ export class NotificationsService {
           text: `${message}\n\nPlease verify your email by clicking on this link: ${verificationLink}`,
         });
         this.logger.log(`Verification email sent to ${email}`);
+        return true;
       }
+      return false;
     } catch (error) {
       this.logger.error('Failed to send verification email', error);
+      return false;
     }
   }
 
