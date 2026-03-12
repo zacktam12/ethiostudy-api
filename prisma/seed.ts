@@ -35,6 +35,7 @@ async function main() {
   await prisma.notification.deleteMany();
   await prisma.rating.deleteMany();
   await prisma.certificate.deleteMany();
+  await prisma.payoutRequest.deleteMany();
   await prisma.payment.deleteMany();
   await prisma.lessonProgress.deleteMany();
   await prisma.studentAnswer.deleteMany();
@@ -187,6 +188,9 @@ async function main() {
         status: VerificationStatus.APPROVED,
         totalEarnings: 12500.75,
         availableBalance: 8500.75, // Assuming they withdrew 4,000 previously
+        savedBankName: 'Commercial Bank of Ethiopia',
+        savedAccountName: 'Alemayehu Kebede',
+        savedAccountNumber: '1000123456789',
         socialLinks: {
           twitter: 'https://twitter.com/mathprof',
           linkedin: 'https://linkedin.com/in/mathprof',
@@ -208,6 +212,9 @@ async function main() {
         status: VerificationStatus.APPROVED,
         totalEarnings: 8900.5,
         availableBalance: 8900.5,
+        savedBankName: 'Awash Bank',
+        savedAccountName: 'Selam Tesfaye',
+        savedAccountNumber: 'AW-456789123',
       },
     }),
     prisma.teacherProfile.create({

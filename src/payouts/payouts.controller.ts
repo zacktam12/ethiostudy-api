@@ -1,7 +1,16 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { PayoutsService } from './payouts.service';
 import { CreatePayoutDto } from './dto/create-payout.dto';
+import { UpdateBankDetailsDto } from './dto/update-bank-details.dto';
 import { UpdatePayoutDto } from './dto/update-payout.dto';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
 import { GetUser } from '../auth/decorators/get-user.decorators';
@@ -25,6 +34,17 @@ export class PayoutsController {
 
   @UseGuards(RolesGuard)
   @Roles('TEACHER')
+  @Patch('bank-details')
+  @ApiOperation({ summary: 'Save teacher payout bank details' })
+  updateBankDetails(
+    @GetUser('id') userId: string,
+    @Body() updateBankDetailsDto: UpdateBankDetailsDto,
+  ) {
+    return this.payoutsService.updateBankDetails(userId, updateBankDetailsDto);
+  }
+
+  @UseGuards(RolesGuard)
+  @Roles('TEACHER')
   @Get('my-requests')
   @ApiOperation({ summary: 'Get all payout requests for current teacher' })
   getMyPayouts(@GetUser('id') userId: string) {
@@ -34,7 +54,7 @@ export class PayoutsController {
   @UseGuards(RolesGuard)
   @Roles('TEACHER')
   @Post('request')
-  @ApiOperation({ summary: 'Request a new payout' })
+  @ApiOperation({ summary: 'Request a new payout using saved bank details' })
   requestPayout(
     @GetUser('id') userId: string,
     @Body() createPayoutDto: CreatePayoutDto,
@@ -53,7 +73,9 @@ export class PayoutsController {
   @UseGuards(RolesGuard)
   @Roles('ADMIN')
   @Patch(':id/status')
-  @ApiOperation({ summary: 'Admin: Update payout request status (Approve/Reject/Mark Paid)' })
+  @ApiOperation({
+    summary: 'Admin: Update payout request status (Approve/Reject/Mark Paid)',
+  })
   updatePayoutStatus(
     @Param('id') id: string,
     @Body() updatePayoutDto: UpdatePayoutDto,
@@ -61,4 +83,3 @@ export class PayoutsController {
     return this.payoutsService.updatePayoutStatus(id, updatePayoutDto);
   }
 }
-

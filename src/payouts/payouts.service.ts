@@ -5,12 +5,42 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePayoutDto } from './dto/create-payout.dto';
+import { UpdateBankDetailsDto } from './dto/update-bank-details.dto';
 import { UpdatePayoutDto } from './dto/update-payout.dto';
 import { PayoutStatus } from '../../generated/prisma/client';
 
 @Injectable()
 export class PayoutsService {
   constructor(private prisma: PrismaService) {}
+
+  async updateBankDetails(
+    userId: string,
+    updateBankDetailsDto: UpdateBankDetailsDto,
+  ) {
+    const teacher = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (!teacher) {
+      throw new NotFoundException('Teacher profile not found');
+    }
+
+    return this.prisma.teacherProfile.update({
+      where: { id: teacher.id },
+      data: {
+        savedBankName: updateBankDetailsDto.bankName,
+        savedAccountName: updateBankDetailsDto.accountName,
+        savedAccountNumber: updateBankDetailsDto.accountNumber,
+      },
+      select: {
+        totalEarnings: true,
+        availableBalance: true,
+        savedBankName: true,
+        savedAccountName: true,
+        savedAccountNumber: true,
+      },
+    });
+  }
 
   async requestPayout(userId: string, createPayoutDto: CreatePayoutDto) {
     const teacher = await this.prisma.teacherProfile.findUnique({
@@ -24,6 +54,20 @@ export class PayoutsService {
     if (teacher.availableBalance < createPayoutDto.amount) {
       throw new BadRequestException('Insufficient balance');
     }
+
+    if (
+      !teacher.savedBankName ||
+      !teacher.savedAccountName ||
+      !teacher.savedAccountNumber
+    ) {
+      throw new BadRequestException(
+        'Bank details are not configured. Please save payout details first.',
+      );
+    }
+
+    const bankName = teacher.savedBankName;
+    const accountName = teacher.savedAccountName;
+    const accountNumber = teacher.savedAccountNumber;
 
     return await this.prisma.$transaction(async (tx) => {
       // 1. Double check balance to be absolutely safe
@@ -43,9 +87,9 @@ export class PayoutsService {
         data: {
           teacherId: teacher.id,
           amount: createPayoutDto.amount,
-          bankName: createPayoutDto.bankName,
-          accountName: createPayoutDto.accountName,
-          accountNumber: createPayoutDto.accountNumber,
+          bankName,
+          accountName,
+          accountNumber,
         },
       });
 
