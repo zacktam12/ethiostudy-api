@@ -383,9 +383,9 @@ export class NotificationsService {
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-          .header { background: #4F46E5; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .header { background: #3730A3; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
           .content { background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px; }
-          .button { display: inline-block; background: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; }
+          .button { display: inline-block; background: #3730A3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; font-weight: bold; }
           .footer { text-align: center; margin-top: 30px; font-size: 12px; color: #6b7280; }
         </style>
       </head>
@@ -397,7 +397,7 @@ export class NotificationsService {
           <div class="content">
             <p>${message}</p>
             <p>Click the button below to verify your email address. This link will expire in 24 hours.</p>
-            <a href="${verificationLink}" class="button">Verify Email</a>
+            <a href="${verificationLink}" class="button" style="color: #ffffff; background-color: #3730A3; text-decoration: none; display: inline-block; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Verify Email</a>
           </div>
           <div class="footer">
             <p>© ${new Date().getFullYear()} ${this.appName}. All rights reserved.</p>
@@ -415,7 +415,8 @@ export class NotificationsService {
           html,
           text: `${message}\n\nPlease verify your email by clicking on this link: ${verificationLink}`,
         });
-        this.logger.log(`Verification email sent to ${email}`);
+        const maskedEmail = email.replace(/^(.)(.*)(?=@)/, '$1***');
+        this.logger.log(`Verification email sent to ${maskedEmail}`);
         return true;
       }
       return false;
@@ -440,9 +441,9 @@ export class NotificationsService {
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-          .header { background: #4F46E5; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .header { background: #3730A3; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
           .content { background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px; }
-          .button { display: inline-block; background: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; }
+          .button { display: inline-block; background: #3730A3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; font-weight: bold; }
           .footer { text-align: center; margin-top: 30px; font-size: 12px; color: #6b7280; }
         </style>
       </head>
@@ -454,7 +455,7 @@ export class NotificationsService {
           <div class="content">
             <h2>${title}</h2>
             <p>${message}</p>
-            <a href="${frontendUrl}/dashboard" class="button">Go to Dashboard</a>
+            <a href="${frontendUrl}/dashboard" class="button" style="color: #ffffff; background-color: #3730A3; text-decoration: none; display: inline-block; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Go to Dashboard</a>
           </div>
           <div class="footer">
             <p>© ${new Date().getFullYear()} ${this.appName}. All rights reserved.</p>

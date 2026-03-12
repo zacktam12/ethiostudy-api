@@ -20,6 +20,11 @@ export class AdminService {
   async suspendUser(userId: string) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new NotFoundException('User not found');
+
+    if (user.role === UserRole.ADMIN) {
+      throw new BadRequestException('Cannot suspend an admin user');
+    }
+
     if (user.isSuspended)
       throw new BadRequestException('User is already suspended');
 
@@ -155,15 +160,15 @@ export class AdminService {
         },
       });
 
-      // Create Notification with Email
-      await this.notificationsService.sendTeacherApplicationStatus(
-        verification.teacher.userId,
-        'APPROVED',
-        notes,
-      );
-
       return updatedVerification;
     });
+
+    // Create Notification with Email
+    await this.notificationsService.sendTeacherApplicationStatus(
+      verification.teacher.userId,
+      'APPROVED',
+      notes,
+    );
 
     console.log(
       `Admin ${adminId} APPROVED teacher verification ${verificationId}`,
