@@ -213,12 +213,15 @@ export class PaymentsService {
             data: { status: 'active' },
           });
 
-          // 3. Update Teacher's Total Earnings
+          // 3. Update Teacher's Total Earnings & Available Balance
           if (payment.teacherProfileId) {
             await prisma.teacherProfile.update({
               where: { id: payment.teacherProfileId },
               data: {
                 totalEarnings: {
+                  increment: payment.teacherEarning,
+                },
+                availableBalance: {
                   increment: payment.teacherEarning,
                 },
               },

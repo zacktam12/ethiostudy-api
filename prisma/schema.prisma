@@ -59,20 +59,27 @@ enum QuizAttemptStatus {
   COMPLETED
 }
 
+enum PayoutStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
 // ========== MODELS ==========
 
 // Identity & Access Management
 model User {
-  id                 String   @id @default(cuid())
-  email              String   @unique
-  password           String?
-  googleId           String?  @unique
-  firstName          String
-  lastName           String
-  role               UserRole @default(STUDENT)
-  avatarUrl          String?
-  phoneNumber        String?
-  bio                String?
+  id                       String    @id @default(cuid())
+  email                    String    @unique
+  password                 String?
+  googleId                 String?   @unique
+  firstName                String
+  lastName                 String
+  role                     UserRole  @default(STUDENT)
+  avatarUrl                String?
+  phoneNumber              String?
+  bio                      String?
   hashedRefreshToken       String?
   isSuspended              Boolean   @default(false)
   isEmailVerified          Boolean   @default(false)
@@ -96,22 +103,30 @@ model User {
 }
 
 model TeacherProfile {
-  id            String             @id @default(cuid())
-  userId        String             @unique
-  headline      String?
-  bio           String?
-  expertise     String[]
-  socialLinks   Json? // Flexible JSON object for social links (e.g. { "twitter": "...", "github": "..." })
-  totalEarnings Float              @default(0)
-  status        VerificationStatus @default(PENDING)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  id               String             @id @default(cuid())
+  userId           String             @unique
+  headline         String?
+  bio              String?
+  expertise        String[]
+  socialLinks      Json? // Flexible JSON object for social links (e.g. { "twitter": "...", "github": "..." })
+  totalEarnings    Float              @default(0)
+  availableBalance Float              @default(0) // Amount available for withdrawal
+  status           VerificationStatus @default(PENDING)
+
+  // Saved Bank Details for convenience
+  savedBankName      String?
+  savedAccountName   String?
+  savedAccountNumber String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
   user          User                  @relation(fields: [userId], references: [id])
   verifications TeacherVerification[]
   courses       Course[]
   payments      Payment[]
+  payouts       PayoutRequest[]
 
   @@map("teacher_profiles")
 }
@@ -178,12 +193,12 @@ model Course {
   updatedAt        DateTime     @updatedAt
 
   // Relations
-  teacher     TeacherProfile @relation(fields: [teacherId], references: [id])
-  category    Category       @relation(fields: [categoryId], references: [id])
-  sections    Section[]
-  enrollments Enrollment[]
-  ratings     Rating[]
-  wishlistUsers User[]     @relation("UserWishlist")
+  teacher       TeacherProfile @relation(fields: [teacherId], references: [id])
+  category      Category       @relation(fields: [categoryId], references: [id])
+  sections      Section[]
+  enrollments   Enrollment[]
+  ratings       Rating[]
+  wishlistUsers User[]         @relation("UserWishlist")
 
   // Indexes for performance optimization
   @@index([teacherId])
@@ -504,4 +519,26 @@ model LessonAnswer {
   author   User           @relation(fields: [authorId], references: [id])
 
   @@map("lesson_answers")
+}
+
+model PayoutRequest {
+  id        String       @id @default(cuid())
+  teacherId String
+  amount    Float
+  status    PayoutStatus @default(PENDING)
+
+  // Snapshot of where to send the money at the time of request
+  bankName      String
+  accountName   String
+  accountNumber String
+
+  adminNotes     String? // e.g. "Rejected due to incorrect account number"
+  transactionRef String? // Bank/Chapa transfer reference after payment
+  requestedAt    DateTime  @default(now())
+  processedAt    DateTime?
+
+  // Relations
+  teacher TeacherProfile @relation(fields: [teacherId], references: [id])
+
+  @@map("payout_requests")
 }
