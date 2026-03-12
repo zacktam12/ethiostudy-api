@@ -368,7 +368,9 @@ export class NotificationsService {
     try {
       const frontendUrl =
         this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-      const verificationLink = `${frontendUrl}/verify-email?token=${token}`;
+      const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(
+        token,
+      )}`;
 
       const title = 'Verify your email address';
       const message = `Hi ${userName}, please verify your email address.`;

@@ -297,51 +297,40 @@ export class AuthService {
       },
     });
 
-    if (!user) throw new NotFoundException('User not found');
+    if (user && !user.isEmailVerified) {
+      const verificationToken = crypto.randomBytes(32).toString('hex');
+      const verificationExpires = new Date();
+      verificationExpires.setHours(verificationExpires.getHours() + 24);
 
-    if (user.isEmailVerified)
-      throw new BadRequestException('Email is already verified');
+      await this.prisma.user.update({
+        where: {
+          id: user.id,
+        },
+        data: {
+          emailVerificationToken: verificationToken,
+          emailVerificationExpires: verificationExpires,
+        },
+      });
 
-    const verificationToken = crypto.randomBytes(32).toString('hex');
-    const verificationExpires = new Date();
-    verificationExpires.setHours(verificationExpires.getHours() + 24);
-
-    await this.prisma.user.update({
-      where: {
-        id: user.id,
-      },
-      data: {
-        emailVerificationToken: verificationToken,
-        emailVerificationExpires: verificationExpires,
-      },
-    });
-
-    // Send verification email
-    try {
-      const emailSent = await this.notificationsService.sendVerificationEmail(
-        user.email,
-        user.firstName,
-        verificationToken,
-      );
-
-      if (!emailSent) {
-        throw new InternalServerErrorException(
-          'Failed to send verification email',
+      // Send verification email
+      try {
+        await this.notificationsService.sendVerificationEmail(
+          user.email,
+          user.firstName,
+          verificationToken,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send verification email to ${user.email} (${user.id}):`,
+          error,
         );
       }
-    } catch (error) {
-      this.logger.error(
-        `Failed to send verification email to ${user.email} (${user.id}):`,
-        error,
-      );
-      throw new InternalServerErrorException(
-        'Failed to send verification email. Please try again later.',
-      );
     }
 
     return {
       success: true,
-      message: 'Verification email sent successfully',
+      message:
+        'If an account with that email exists, a verification email has been sent.',
     };
   }
 
