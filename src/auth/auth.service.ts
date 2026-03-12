@@ -2,13 +2,21 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from '../notifications/notifications.service';
-import { SignupDto, SigninDto } from './dto/auth.dto';
+import {
+  SignupDto,
+  SigninDto,
+  VerifyEmailDto,
+  ResendVerificationEmailDto,
+} from './dto/auth.dto';
 import * as argon from 'argon2';
+import * as crypto from 'crypto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 @Injectable()
@@ -26,6 +34,11 @@ export class AuthService {
     // generate the password hash
     const hash = await argon.hash(dto.password);
 
+    // generate email verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpires = new Date();
+    verificationExpires.setHours(verificationExpires.getHours() + 24);
+
     try {
       // save the new user in the db
       const user = await this.prisma.user.create({
@@ -35,6 +48,8 @@ export class AuthService {
           firstName: dto.firstName,
           lastName: dto.lastName,
           phoneNumber: dto.phoneNumber,
+          emailVerificationToken: verificationToken,
+          emailVerificationExpires: verificationExpires,
         },
       });
 
@@ -51,6 +66,20 @@ export class AuthService {
       } catch (error) {
         this.logger.error(
           `Failed to send welcome notification to ${user.email} (${user.id}):`,
+          error,
+        );
+      }
+
+      // Send verification email
+      try {
+        await this.notificationsService.sendVerificationEmail(
+          user.email,
+          user.firstName,
+          verificationToken,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send verification email to ${user.email} (${user.id}):`,
           error,
         );
       }
@@ -217,6 +246,88 @@ export class AuthService {
     return {
       access_token: at,
       refresh_token: rt,
+    };
+  }
+
+  async verifyEmail(token: string) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        emailVerificationToken: token,
+      },
+    });
+
+    if (!user) throw new NotFoundException('Invalid verification token');
+
+    if (user.isEmailVerified)
+      throw new BadRequestException('Email is already verified');
+
+    if (
+      !user.emailVerificationExpires ||
+      user.emailVerificationExpires < new Date()
+    ) {
+      throw new BadRequestException('Verification token has expired');
+    }
+
+    await this.prisma.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        isEmailVerified: true,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+      },
+    });
+
+    return {
+      success: true,
+      message: 'Email verified successfully',
+    };
+  }
+
+  async resendVerificationEmail(dto: ResendVerificationEmailDto) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        email: dto.email,
+      },
+    });
+
+    if (!user) throw new NotFoundException('User not found');
+
+    if (user.isEmailVerified)
+      throw new BadRequestException('Email is already verified');
+
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpires = new Date();
+    verificationExpires.setHours(verificationExpires.getHours() + 24);
+
+    await this.prisma.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        emailVerificationToken: verificationToken,
+        emailVerificationExpires: verificationExpires,
+      },
+    });
+
+    // Send verification email
+    try {
+      await this.notificationsService.sendVerificationEmail(
+        user.email,
+        user.firstName,
+        verificationToken,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send verification email to ${user.email} (${user.id}):`,
+        error,
+      );
+    }
+
+    return {
+      success: true,
+      message: 'Verification email sent successfully',
     };
   }
 

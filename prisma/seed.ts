@@ -68,6 +68,7 @@ async function main() {
       role: UserRole.ADMIN,
       phoneNumber: '+251911111111',
       bio: 'Platform administrator responsible for managing Ethio-Study',
+      isEmailVerified: true,
     },
   });
 
@@ -82,6 +83,7 @@ async function main() {
         role: UserRole.TEACHER,
         phoneNumber: '+251922222222',
         bio: 'Mathematics instructor with 10+ years of teaching experience at Addis Ababa University',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -93,6 +95,7 @@ async function main() {
         role: UserRole.TEACHER,
         phoneNumber: '+251933333333',
         bio: 'Physics professor specializing in quantum mechanics and classical physics',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -104,6 +107,7 @@ async function main() {
         role: UserRole.TEACHER,
         phoneNumber: '+251944444444',
         bio: 'Software engineer and computer science instructor with industry experience',
+        isEmailVerified: true,
       },
     }),
   ]);
@@ -119,6 +123,7 @@ async function main() {
         role: UserRole.STUDENT,
         phoneNumber: '+251955555555',
         bio: 'Computer Science student at Addis Ababa University',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -130,6 +135,7 @@ async function main() {
         role: UserRole.STUDENT,
         phoneNumber: '+251966666666',
         bio: 'High school student preparing for university entrance exams',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -141,6 +147,7 @@ async function main() {
         role: UserRole.STUDENT,
         phoneNumber: '+251977777777',
         bio: 'Engineering student interested in mathematics and physics',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
