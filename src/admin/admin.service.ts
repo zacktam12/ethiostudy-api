@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { PendingVerificationsQueryDto } from './dto/pending-varifications-query.dto';
 import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
@@ -8,7 +12,38 @@ import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class AdminService {
-  constructor(private readonly prisma: PrismaService, private readonly notificationsService: NotificationsService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
+  ) {}
+
+  async suspendUser(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (user.isSuspended)
+      throw new BadRequestException('User is already suspended');
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { isSuspended: true },
+    });
+
+    return { message: 'User suspended successfully' };
+  }
+
+  async unsuspendUser(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+    if (!user.isSuspended)
+      throw new BadRequestException('User is not suspended');
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { isSuspended: false },
+    });
+
+    return { message: 'User unsuspended successfully' };
+  }
 
   async getPendingVerifications(query: PendingVerificationsQueryDto) {
     const { page = 1, limit = 20, sortBy, order, search } = query;
@@ -74,12 +109,7 @@ export class AdminService {
     };
   }
 
-
-   async approveTeacher(
-    verificationId: string,
-    notes: string,
-    adminId: string,
-  ) {
+  async approveTeacher(verificationId: string, notes: string, adminId: string) {
     const verification = await this.prisma.teacherVerification.findUnique({
       where: { id: verificationId },
       include: {
@@ -121,19 +151,19 @@ export class AdminService {
       await tx.user.update({
         where: { id: verification.teacher.userId },
         data: {
-          role: UserRole.TEACHER, 
+          role: UserRole.TEACHER,
         },
       });
 
-  // Create Notification with Email
+      // Create Notification with Email
       await this.notificationsService.sendTeacherApplicationStatus(
         verification.teacher.userId,
         'APPROVED',
-        notes
+        notes,
       );
 
-  return updatedVerification;
-});
+      return updatedVerification;
+    });
 
     console.log(
       `Admin ${adminId} APPROVED teacher verification ${verificationId}`,
@@ -148,11 +178,7 @@ export class AdminService {
     };
   }
 
-  async rejectTeacher(
-    verificationId: string,
-    notes: string,
-    adminId: string,
-  ) {
+  async rejectTeacher(verificationId: string, notes: string, adminId: string) {
     const verification = await this.prisma.teacherVerification.findUnique({
       where: { id: verificationId },
       include: {
@@ -191,7 +217,7 @@ export class AdminService {
       await this.notificationsService.sendTeacherApplicationStatus(
         verification.teacher.userId,
         'REJECTED',
-        notes
+        notes,
       );
 
       return updatedVerification;
@@ -213,7 +239,15 @@ export class AdminService {
   // ==================== COURSE MANAGEMENT ====================
 
   async getAllCourses(query: AdminCoursesQueryDto) {
-    const { page = 1, limit = 20, status, category, search, sortBy = 'createdAt', order = 'desc' } = query;
+    const {
+      page = 1,
+      limit = 20,
+      status,
+      category,
+      search,
+      sortBy = 'createdAt',
+      order = 'desc',
+    } = query;
     const skip = (page - 1) * limit;
 
     const whereClause: any = {};
@@ -268,9 +302,11 @@ export class AdminService {
       const revenue = course.enrollments.reduce((sum, e) => {
         return sum + (e.payment?.amount || 0);
       }, 0);
-      const avgRating = course.ratings.length > 0
-        ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) / course.ratings.length
-        : 0;
+      const avgRating =
+        course.ratings.length > 0
+          ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) /
+            course.ratings.length
+          : 0;
 
       return {
         id: course.id,

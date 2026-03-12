@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
@@ -30,10 +30,18 @@ export class JwtStrategy extends PassportStrategy(Strategy, 'jwt') {
         id: payload.sub,
       },
     });
-    // The strict approach is to discard the password field
-    if (user) {
-      delete (user as any).password;
+
+    if (!user) {
+      throw new UnauthorizedException('User not found');
     }
+
+    if (user.isSuspended) {
+      throw new UnauthorizedException('User account is suspended');
+    }
+
+    // The strict approach is to discard the password field
+    delete (user as any).password;
+
     return user;
   }
 }
