@@ -28,6 +28,7 @@ import { SearchModule } from './search/search.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { LessonNotesModule } from './lesson-notes/lesson-notes.module';
 import { QnaModule } from './qna/qna.module';
+import { PayoutsModule } from './payouts/payouts.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -63,6 +64,7 @@ import { QnaModule } from './qna/qna.module';
     NotificationsModule,
     LessonNotesModule,
     QnaModule,
+    PayoutsModule,
   ],
   providers: [
     {
