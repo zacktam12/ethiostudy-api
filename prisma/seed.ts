@@ -186,6 +186,7 @@ async function main() {
         expertise: ['Calculus', 'Algebra', 'Statistics', 'Trigonometry'],
         status: VerificationStatus.APPROVED,
         totalEarnings: 12500.75,
+        availableBalance: 8500.75, // Assuming they withdrew 4,000 previously
         socialLinks: {
           twitter: 'https://twitter.com/mathprof',
           linkedin: 'https://linkedin.com/in/mathprof',
@@ -206,6 +207,7 @@ async function main() {
         ],
         status: VerificationStatus.APPROVED,
         totalEarnings: 8900.5,
+        availableBalance: 8900.5,
       },
     }),
     prisma.teacherProfile.create({
@@ -222,6 +224,7 @@ async function main() {
         ],
         status: VerificationStatus.PENDING,
         totalEarnings: 0,
+        availableBalance: 0,
         socialLinks: {
           github: 'https://github.com/coderguy',
           twitter: 'https://twitter.com/coderguy',
@@ -1097,6 +1100,34 @@ async function main() {
       wishlist: {
         connect: [{ id: physicsCourse.id }],
       },
+    },
+  });
+
+  // ========== CREATE PAYOUT REQUESTS ==========
+  console.log('💸 Creating payout requests...');
+
+  await prisma.payoutRequest.create({
+    data: {
+      teacherId: teacherProfiles[0].id,
+      amount: 4000,
+      status: 'PAID',
+      bankName: 'Commercial Bank of Ethiopia',
+      accountName: 'Abebe Kebede',
+      accountNumber: '1000123456789',
+      transactionRef: 'CHAPA-12398188188',
+      requestedAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // 7 days ago
+      processedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000), // 6 days ago
+    },
+  });
+
+  await prisma.payoutRequest.create({
+    data: {
+      teacherId: teacherProfiles[0].id,
+      amount: 1500,
+      status: 'PENDING',
+      bankName: 'Bank of Abyssinia',
+      accountName: 'Abebe Kebede',
+      accountNumber: 'BOA-123456',
     },
   });
 

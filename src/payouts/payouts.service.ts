@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreatePayoutDto } from './dto/create-payout.dto';
 import { UpdatePayoutDto } from './dto/update-payout.dto';
@@ -27,7 +31,10 @@ export class PayoutsService {
         where: { id: teacher.id },
       });
 
-      if (!currentTeacher || currentTeacher.availableBalance < createPayoutDto.amount) {
+      if (
+        !currentTeacher ||
+        currentTeacher.availableBalance < createPayoutDto.amount
+      ) {
         throw new BadRequestException('Insufficient balance');
       }
 
@@ -108,8 +115,13 @@ export class PayoutsService {
       throw new NotFoundException('Payout request not found');
     }
 
-    if (payout.status !== PayoutStatus.PENDING && payout.status !== PayoutStatus.APPROVED) {
-       throw new BadRequestException(`Cannot update payout from ${payout.status} status`);
+    if (
+      payout.status !== PayoutStatus.PENDING &&
+      payout.status !== PayoutStatus.APPROVED
+    ) {
+      throw new BadRequestException(
+        `Cannot update payout from ${payout.status} status`,
+      );
     }
 
     return await this.prisma.$transaction(async (tx) => {
@@ -119,8 +131,11 @@ export class PayoutsService {
         transactionRef: updatePayoutDto.transactionRef,
       };
 
-      if (updatePayoutDto.status === PayoutStatus.PAID || updatePayoutDto.status === PayoutStatus.REJECTED) {
-         dataToUpdate.processedAt = new Date();
+      if (
+        updatePayoutDto.status === PayoutStatus.PAID ||
+        updatePayoutDto.status === PayoutStatus.REJECTED
+      ) {
+        dataToUpdate.processedAt = new Date();
       }
 
       const updatedRequest = await tx.payoutRequest.update({
