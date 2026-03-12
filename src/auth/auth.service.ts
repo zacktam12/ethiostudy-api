@@ -2,13 +2,22 @@ import {
   ForbiddenException,
   Injectable,
   Logger,
+  NotFoundException,
+  BadRequestException,
+  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from '../notifications/notifications.service';
-import { SignupDto, SigninDto } from './dto/auth.dto';
+import {
+  SignupDto,
+  SigninDto,
+  VerifyEmailDto,
+  ResendVerificationEmailDto,
+} from './dto/auth.dto';
 import * as argon from 'argon2';
+import * as crypto from 'crypto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 @Injectable()
@@ -26,6 +35,11 @@ export class AuthService {
     // generate the password hash
     const hash = await argon.hash(dto.password);
 
+    // generate email verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpires = new Date();
+    verificationExpires.setHours(verificationExpires.getHours() + 24);
+
     try {
       // save the new user in the db
       const user = await this.prisma.user.create({
@@ -35,27 +49,26 @@ export class AuthService {
           firstName: dto.firstName,
           lastName: dto.lastName,
           phoneNumber: dto.phoneNumber,
+          emailVerificationToken: verificationToken,
+          emailVerificationExpires: verificationExpires,
         },
       });
 
-      const tokens = await this.getTokens(user.id, user.email, user.role);
-      await this.updateRefreshToken(user.id, tokens.refresh_token);
+      // Send verification email
+      const emailSent = await this.notificationsService.sendVerificationEmail(
+        user.email,
+        user.firstName,
+        verificationToken,
+      );
 
-      // Send welcome notification
-      try {
-        await this.notificationsService.sendWelcomeNotification(
-          user.id,
-          user.firstName,
-          user.email,
-        );
-      } catch (error) {
+      if (!emailSent) {
         this.logger.error(
-          `Failed to send welcome notification to ${user.email} (${user.id}):`,
-          error,
+          `Failed to send verification email to ${user.email} (${user.id})`,
         );
       }
 
-      return this.formatAuthResponse(user, tokens);
+      const { password, ...userWithoutPassword } = user;
+      return userWithoutPassword;
     } catch (error) {
       if (
         error instanceof PrismaClientKnownRequestError &&
@@ -84,6 +97,9 @@ export class AuthService {
 
     // if password incorrect throw exception
     if (!pwMatches) throw new ForbiddenException('Credentials incorrect');
+
+    if (!user.isEmailVerified)
+      throw new ForbiddenException('Email not verified');
 
     const tokens = await this.getTokens(user.id, user.email, user.role);
     await this.updateRefreshToken(user.id, tokens.refresh_token);
@@ -217,6 +233,104 @@ export class AuthService {
     return {
       access_token: at,
       refresh_token: rt,
+    };
+  }
+
+  async verifyEmail(token: string) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        emailVerificationToken: token,
+      },
+    });
+
+    if (!user) throw new NotFoundException('Invalid verification token');
+
+    if (user.isEmailVerified)
+      throw new BadRequestException('Email is already verified');
+
+    if (
+      !user.emailVerificationExpires ||
+      user.emailVerificationExpires < new Date()
+    ) {
+      throw new BadRequestException('Verification token has expired');
+    }
+
+    const updatedUser = await this.prisma.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        isEmailVerified: true,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+      },
+    });
+
+    // Send welcome notification
+    try {
+      await this.notificationsService.sendWelcomeNotification(
+        updatedUser.id,
+        updatedUser.firstName,
+        updatedUser.email,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send welcome notification to ${updatedUser.email} (${updatedUser.id}):`,
+        error,
+      );
+    }
+
+    const tokens = await this.getTokens(
+      updatedUser.id,
+      updatedUser.email,
+      updatedUser.role,
+    );
+    await this.updateRefreshToken(updatedUser.id, tokens.refresh_token);
+
+    return this.formatAuthResponse(updatedUser, tokens);
+  }
+
+  async resendVerificationEmail(dto: ResendVerificationEmailDto) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        email: dto.email,
+      },
+    });
+
+    if (user && !user.isEmailVerified) {
+      const verificationToken = crypto.randomBytes(32).toString('hex');
+      const verificationExpires = new Date();
+      verificationExpires.setHours(verificationExpires.getHours() + 24);
+
+      await this.prisma.user.update({
+        where: {
+          id: user.id,
+        },
+        data: {
+          emailVerificationToken: verificationToken,
+          emailVerificationExpires: verificationExpires,
+        },
+      });
+
+      // Send verification email
+      try {
+        await this.notificationsService.sendVerificationEmail(
+          user.email,
+          user.firstName,
+          verificationToken,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send verification email to ${user.email} (${user.id}):`,
+          error,
+        );
+      }
+    }
+
+    return {
+      success: true,
+      message:
+        'If an account with that email exists, a verification email has been sent.',
     };
   }
 

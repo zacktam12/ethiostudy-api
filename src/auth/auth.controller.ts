@@ -19,7 +19,12 @@ import {
   ApiExcludeEndpoint,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { SigninDto, SignupDto } from './dto/auth.dto';
+import {
+  SigninDto,
+  SignupDto,
+  VerifyEmailDto,
+  ResendVerificationEmailDto,
+} from './dto/auth.dto';
 import { JwtGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
 import { GetUser } from './decorators/get-user.decorators';
@@ -40,8 +45,23 @@ export class AuthController {
     const result = await this.authService.signup(dto);
     return {
       ...result,
-      message: 'Registration successful',
+      message:
+        'Registration successful. Please check your email to verify your account.',
     };
+  }
+
+  @ApiOperation({ summary: 'Verify email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
+  }
+
+  @ApiOperation({ summary: 'Resend verification email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('resend-verification')
+  async resendVerificationEmail(@Body() dto: ResendVerificationEmailDto) {
+    return this.authService.resendVerificationEmail(dto);
   }
 
   @ApiOperation({ summary: 'Login user' })
