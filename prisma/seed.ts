@@ -1119,7 +1119,7 @@ async function main() {
       amount: 4000,
       status: 'PAID',
       bankName: 'Commercial Bank of Ethiopia',
-      accountName: 'Abebe Kebede',
+      accountName: 'Alemayehu Kebede',
       accountNumber: '1000123456789',
       transactionRef: 'CHAPA-12398188188',
       requestedAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // 7 days ago
@@ -1133,7 +1133,7 @@ async function main() {
       amount: 1500,
       status: 'PENDING',
       bankName: 'Bank of Abyssinia',
-      accountName: 'Abebe Kebede',
+      accountName: 'Alemayehu Kebede',
       accountNumber: 'BOA-123456',
     },
   });
