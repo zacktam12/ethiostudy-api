@@ -67,8 +67,13 @@ export class AuthService {
         );
       }
 
-      const { password, ...userWithoutPassword } = user;
-      return userWithoutPassword;
+      const {
+        password,
+        emailVerificationToken,
+        emailVerificationExpires,
+        ...userResponse
+      } = user;
+      return userResponse;
     } catch (error) {
       if (
         error instanceof PrismaClientKnownRequestError &&
