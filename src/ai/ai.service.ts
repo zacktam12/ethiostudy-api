@@ -120,7 +120,7 @@ Strict System Rules to Prevent Hallucination:
         for (const item of history) {
           const role = item.role === 'user' ? 'user' : 'assistant';
           const content = item.parts
-            ? item.parts.map((p: any) => p.text).join('\\n')
+            ? item.parts.map((p: any) => p.text).join('\n')
             : item.content;
           if (content) {
             formattedHistory.push({ role, content });
