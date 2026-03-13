@@ -5,6 +5,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { GoogleGenerativeAI, Content } from '@google/generative-ai';
+import pRetry, { AbortError } from 'p-retry';
 import { QuestionType } from 'generated/prisma/enums';
 import { CreateQuestionDto } from '../quiz/dto/create-question.dto';
 
@@ -117,8 +118,39 @@ Strict System Rules to Prevent Hallucination:
         history: history || [],
       });
 
-      const result = await chatSession.sendMessage(message);
-      return result.response.text();
+      // Wrap the API call in an exponential backoff retry configuration
+      // This will automatically retry the request if it hits a 429 Too Many Requests error
+      const executeChat = async () => {
+        try {
+          const result = await chatSession.sendMessage(message);
+          return result.response.text();
+        } catch (error: any) {
+          // If we hit the rate limit (429), throw it back to pRetry to handle the backoff mechanism
+          if (
+            error?.status === 429 ||
+            error?.message?.includes('429') ||
+            error?.message?.includes('quota')
+          ) {
+            throw error;
+          }
+          // If it's a different error (like 400 Bad Request), abort retrying because it won't fix itself
+          throw new AbortError(error.message || 'Fatal API Error');
+        }
+      };
+
+      const responseText = await pRetry(executeChat, {
+        retries: 3, // Try up to 3 times
+        factor: 2, // Double the delay each time (exponential)
+        minTimeout: 2000, // Start by waiting 2 seconds before the first retry
+        maxTimeout: 10000, // Never wait longer than 10 seconds between retries
+        onFailedAttempt: (error) => {
+          console.warn(
+            `[AI Rate Limit] Retrying... Attempt ${error.attemptNumber} failed.`,
+          );
+        },
+      });
+
+      return responseText;
     } catch (error: any) {
       console.error('Error in AI chat service:', error);
 
