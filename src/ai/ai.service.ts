@@ -1,4 +1,9 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
 import { GoogleGenerativeAI, Content } from '@google/generative-ai';
 import { QuestionType } from 'generated/prisma/enums';
 import { CreateQuestionDto } from '../quiz/dto/create-question.dto';
@@ -114,8 +119,21 @@ Strict System Rules to Prevent Hallucination:
 
       const result = await chatSession.sendMessage(message);
       return result.response.text();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error in AI chat service:', error);
+
+      // Check if it's a rate limit error from Google Gemini (status 429)
+      if (
+        error?.status === 429 ||
+        error?.message?.includes('429') ||
+        error?.message?.includes('quota')
+      ) {
+        throw new HttpException(
+          'AI service is currently busy. Please wait a moment and try again.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
       throw new InternalServerErrorException('Failed to process chat message');
     }
   }
