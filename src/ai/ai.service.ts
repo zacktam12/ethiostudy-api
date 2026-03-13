@@ -5,6 +5,7 @@ import {
   HttpStatus,
 } from '@nestjs/common';
 import { GoogleGenerativeAI, Content } from '@google/generative-ai';
+import { Groq } from 'groq-sdk';
 import pRetry, { AbortError } from 'p-retry';
 import { QuestionType } from 'generated/prisma/enums';
 import { CreateQuestionDto } from '../quiz/dto/create-question.dto';
@@ -12,6 +13,7 @@ import { CreateQuestionDto } from '../quiz/dto/create-question.dto';
 @Injectable()
 export class AiService {
   private genAI: GoogleGenerativeAI;
+  private groq: Groq;
 
   constructor() {
     const apiKey = process.env.GEMINI_API_KEY;
@@ -19,6 +21,7 @@ export class AiService {
       console.warn('GEMINI_API_KEY is not set in environment variables');
     }
     this.genAI = new GoogleGenerativeAI(apiKey || '');
+    this.groq = new Groq({ apiKey: process.env.GROQ_API_KEY || '' });
   }
 
   async generateQuiz(
@@ -88,7 +91,7 @@ Ensure exactly one choice has "isCorrect": true for each question.
 
   async generateChatResponse(
     message: string,
-    history?: Content[],
+    history?: any[],
   ): Promise<string> {
     try {
       const systemInstruction = `You are a helpful platform support assistant for Ethio-Study, an e-learning platform and course marketplace for Ethiopian students and educators.
@@ -109,21 +112,32 @@ Strict System Rules to Prevent Hallucination:
 4. DO NOT invent features, pricing models, or policies that are not explicitly mentioned in the facts above.
 5. Keep responses concise, clear, and friendly.`;
 
-      const model = this.genAI.getGenerativeModel({
-        model: 'gemini-2.5-flash',
-        systemInstruction: systemInstruction,
-      });
+      const formattedHistory: any[] = [
+        { role: 'system', content: systemInstruction },
+      ];
 
-      const chatSession = model.startChat({
-        history: history || [],
-      });
+      if (history && history.length > 0) {
+        for (const item of history) {
+          const role = item.role === 'user' ? 'user' : 'assistant';
+          const content = item.parts
+            ? item.parts.map((p: any) => p.text).join('\\n')
+            : item.content;
+          if (content) {
+            formattedHistory.push({ role, content });
+          }
+        }
+      }
+      formattedHistory.push({ role: 'user', content: message });
 
       // Wrap the API call in an exponential backoff retry configuration
       // This will automatically retry the request if it hits a 429 Too Many Requests error
       const executeChat = async () => {
         try {
-          const result = await chatSession.sendMessage(message);
-          return result.response.text();
+          const chatCompletion = await this.groq.chat.completions.create({
+            messages: formattedHistory,
+            model: 'llama-3.1-8b-instant',
+          });
+          return chatCompletion.choices[0]?.message?.content || '';
         } catch (error: any) {
           // If we hit the rate limit (429), throw it back to pRetry to handle the backoff mechanism
           if (
@@ -134,7 +148,7 @@ Strict System Rules to Prevent Hallucination:
             throw error;
           }
           // If it's a different error (like 400 Bad Request), abort retrying because it won't fix itself
-          throw new AbortError(error.message || 'Fatal API Error');
+          throw new AbortError(error);
         }
       };
 
@@ -154,7 +168,7 @@ Strict System Rules to Prevent Hallucination:
     } catch (error: any) {
       console.error('Error in AI chat service:', error);
 
-      // Check if it's a rate limit error from Google Gemini (status 429)
+      // Check if it's a rate limit error
       if (
         error?.status === 429 ||
         error?.message?.includes('429') ||
