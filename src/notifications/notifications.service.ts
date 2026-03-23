@@ -358,6 +358,73 @@ export class NotificationsService {
     });
   }
 
+  /**
+   * Password reset email
+   */
+  async sendPasswordResetEmail(
+    email: string,
+    userName: string,
+    token: string,
+  ): Promise<void> {
+    const frontendUrl = this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
+
+    const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Reset Your Password</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #4F46E5; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px; }
+          .button { display: inline-block; background: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; }
+          .footer { text-align: center; margin-top: 30px; font-size: 12px; color: #6b7280; }
+          .warning { background: #fef3cd; border: 1px solid #ffc107; padding: 10px; border-radius: 4px; margin-top: 20px; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h1>${this.appName}</h1>
+          </div>
+          <div class="content">
+            <h2>Reset Your Password</h2>
+            <p>Hi ${userName},</p>
+            <p>We received a request to reset your password. Click the button below to set a new password:</p>
+            <a href="${resetUrl}" class="button">Reset Password</a>
+            <p>Or copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; color: #4F46E5;">${resetUrl}</p>
+            <div class="warning">
+              <p><strong>This link will expire in 1 hour.</strong></p>
+              <p>If you did not request a password reset, please ignore this email.</p>
+            </div>
+          </div>
+          <div class="footer">
+            <p>&copy; ${new Date().getFullYear()} ${this.appName}. All rights reserved.</p>
+          </div>
+        </div>
+      </body>
+      </html>
+    `;
+
+    if (this.transporter) {
+      await this.transporter.sendMail({
+        from: `"${this.appName}" <${this.fromEmail}>`,
+        to: email,
+        subject: 'Reset Your Password',
+        html,
+        text: `Hi ${userName}, reset your password at: ${resetUrl}`,
+      });
+      this.logger.log(`Password reset email sent to ${email}`);
+    } else {
+      this.logger.warn(`SMTP not configured. Password reset email not sent to ${email}`);
+    }
+  }
+
   // ==================== EMAIL TEMPLATES ====================
 
   async sendVerificationEmail(
