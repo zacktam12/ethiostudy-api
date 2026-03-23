@@ -5,10 +5,13 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   UseGuards,
   Req,
   Res,
 } from '@nestjs/common';
+import { AuthService } from './auth.service';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import {
@@ -17,8 +20,8 @@ import {
   ApiBearerAuth,
   ApiResponse,
   ApiExcludeEndpoint,
+  ApiQuery,
 } from '@nestjs/swagger';
-import { AuthService } from './auth.service';
 import {
   SigninDto,
   SignupDto,
@@ -108,25 +111,78 @@ export class AuthController {
     };
   }
 
-  @Get('google')
-  @UseGuards(AuthGuard('google'))
-  @ApiExcludeEndpoint()
-  async googleAuth(@Req() req) {
-    // Guards redirects
+  // ==================== PASSWORD RESET ====================
+
+  @ApiOperation({ summary: 'Request password reset link' })
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset link sent',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Password reset link has been sent via email.' },
+      },
+    },
+  })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
   }
 
-  @Get('google/callback')
-  @UseGuards(AuthGuard('google'))
-  @ApiExcludeEndpoint()
-  async googleAuthRedirect(@Req() req, @Res() res: Response) {
-    const result = await this.authService.googleLogin(req);
+  @ApiOperation({ summary: 'Verify password reset token' })
+  @Get('reset-password')
+  @ApiQuery({ name: 'token', description: 'Password reset token' })
+  @ApiResponse({
+    status: 200,
+    description: 'Token validation result',
+    schema: {
+      type: 'object',
+      properties: {
+        tokenValid: { type: 'boolean', example: true },
+        userId: { type: 'string', example: 'user-123' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Token invalid or expired',
+    schema: {
+      type: 'object',
+      properties: {
+        tokenValid: { type: 'boolean', example: false },
+        message: { type: 'string', example: 'Token is invalid or expired.' },
+      },
+    },
+  })
+  async verifyResetToken(@Query('token') token: string) {
+    return this.authService.verifyResetToken(token);
+  }
 
-    const accessToken = result.data.tokens.accessToken;
-    const refreshToken = result.data.tokens.refreshToken;
-
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
-    return res.redirect(
-      `${frontendUrl}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
-    );
+  @ApiOperation({ summary: 'Reset password with token' })
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset successful',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Password successfully reset.' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Token invalid or passwords do not match',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Token is invalid or expired.' },
+      },
+    },
+  })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 }
