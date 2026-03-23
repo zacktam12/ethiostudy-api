@@ -16,7 +16,6 @@ import { LessonsService } from './lessons.service';
 import { CreateLessonDto } from './dto/create-lesson.dto';
 import { UpdateLessonDto } from './dto/update-lesson.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
-import { AuthGuard } from '@nestjs/passport';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { ReorderLessonsDto } from './dto/lesson-reorder.dto';
 // import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -38,6 +37,45 @@ export class LessonsController {
     return this.lessonsService.createLesson(userId, sectionId, dto, video);
   }
 
+  @Post('lessons/:lessonId/resources')
+  @UseInterceptors(FileInterceptor('file'))
+  uploadLessonResource(
+    @GetUser('id') userId: string,
+    @Param('lessonId') lessonId: string,
+    @Body('title') title: string,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.lessonsService.addLessonResource(userId, lessonId, file, title);
+  }
+
+  @Post('lessons/:lessonId/resources/link')
+  addLessonResourceLink(
+    @GetUser('id') userId: string,
+    @Param('lessonId') lessonId: string,
+    @Body('title') title: string,
+    @Body('url') url: string,
+  ) {
+    return this.lessonsService.addLessonResourceLink(
+      userId,
+      lessonId,
+      title,
+      url,
+    );
+  }
+
+  @Get('lessons/:lessonId/resources')
+  getLessonResources(@Param('lessonId') lessonId: string) {
+    return this.lessonsService.getLessonResources(lessonId);
+  }
+
+  @Delete('resources/:resourceId')
+  deleteLessonResource(
+    @GetUser('id') userId: string,
+    @Param('resourceId') resourceId: string,
+  ) {
+    return this.lessonsService.deleteLessonResource(userId, resourceId);
+  }
+
   @Put('lessons/:id')
   @UseInterceptors(FileInterceptor('video'))
   updateLesson(
@@ -50,31 +88,27 @@ export class LessonsController {
   }
 
   @Delete('lessons/:id')
-  deleteLesson(
-    @GetUser('id') userId: string,
-    @Param('id') lessonId: string,
-  ) {
+  deleteLesson(@GetUser('id') userId: string, @Param('id') lessonId: string) {
     return this.lessonsService.deleteLesson(userId, lessonId);
   }
 
   @Get('lessons/:id')
-  getLesson(@Param('id') id: string){
-   return  this.lessonsService.getLesson(id);
+  getLesson(@Param('id') id: string) {
+    return this.lessonsService.getLesson(id);
   }
 
   @Get('sections/:id/lessons')
-  getAllLessons(@Param('id') id: string){
+  getAllLessons(@Param('id') id: string) {
     return this.lessonsService.getAllLessons(id);
   }
 
+  @Patch('lessons/reorder')
+  async reorder(@Body() dto: ReorderLessonsDto, @GetUser('id') userId: string) {
+    await this.lessonsService.reorderLessons(dto, userId);
 
-    @Patch('lessons/reorder')
-    async reorder(@Body() dto: ReorderLessonsDto,  @GetUser('id') userId: string) {
-      await this.lessonsService.reorderLessons(dto, userId);
-  
-      return {
-        success: true,
-        message: 'Sections reordered successfully',
-      };
-    }
+    return {
+      success: true,
+      message: 'Sections reordered successfully',
+    };
+  }
 }

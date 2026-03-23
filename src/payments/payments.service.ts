@@ -13,6 +13,8 @@ import { PaymentStatus } from '../../generated/prisma/enums';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
 
+import { NotificationsService } from '../notifications/notifications.service';
+
 @Injectable()
 export class PaymentsService {
   private readonly logger = new Logger(PaymentsService.name);
@@ -21,6 +23,7 @@ export class PaymentsService {
     private readonly chapaService: ChapaService,
     private readonly prisma: PrismaService,
     private readonly configService: ConfigService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   async initializePayment(user: User, dto: InitializePaymentDto) {
@@ -125,7 +128,7 @@ export class PaymentsService {
 
     // 5. Initialize Chapa Payment
     const baseUrl =
-      this.configService.get<string>('APP_URL') || 'http://localhost:3000';
+      this.configService.get<string>('APP_URL') || 'http://localhost:3002';
     const frontendUrl =
       this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
 
@@ -164,7 +167,11 @@ export class PaymentsService {
     // Check if payment exists
     const payment = await this.prisma.payment.findUnique({
       where: { chapaTxRef: tx_ref },
-      include: { enrollment: true },
+      include: {
+        enrollment: {
+          include: { course: true },
+        },
+      },
     });
 
     if (!payment) {
@@ -206,12 +213,15 @@ export class PaymentsService {
             data: { status: 'active' },
           });
 
-          // 3. Update Teacher's Total Earnings
+          // 3. Update Teacher's Total Earnings & Available Balance
           if (payment.teacherProfileId) {
             await prisma.teacherProfile.update({
               where: { id: payment.teacherProfileId },
               data: {
                 totalEarnings: {
+                  increment: payment.teacherEarning,
+                },
+                availableBalance: {
                   increment: payment.teacherEarning,
                 },
               },
@@ -228,6 +238,21 @@ export class PaymentsService {
             },
           });
         });
+
+        // Send payment confirmation notification
+        try {
+          await this.notificationsService.sendPaymentConfirmation(
+            payment.enrollment.studentId,
+            payment.enrollment.course.title,
+            Number(payment.amount),
+            tx_ref,
+          );
+        } catch (error) {
+          this.logger.error(
+            `Failed to send payment confirmation for tx_ref ${tx_ref} to user ${payment.enrollment.studentId}:`,
+            error,
+          );
+        }
 
         return {
           success: true,

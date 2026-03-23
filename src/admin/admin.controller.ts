@@ -8,10 +8,16 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags, ApiParam, ApiBody } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+  ApiParam,
+  ApiBody,
+} from '@nestjs/swagger';
 import { AdminService } from './admin.service';
-
-
 
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -30,26 +36,102 @@ import {
   AdminVerificationDetailDto,
 } from './dto/admin-response.dto';
 
-
-
 @ApiTags('Admin')
 @ApiBearerAuth()
 @Controller('admin')
 @UseGuards(JwtGuard, RolesGuard)
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
-  
+
+  @Post('users/:id/suspend')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Suspend a user account' })
+  @ApiParam({ name: 'id', description: 'User ID to suspend' })
+  @ApiResponse({ status: 200, description: 'User suspended successfully' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - User already suspended',
+  })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
+  async suspendUser(@Param('id') userId: string) {
+    const result = await this.adminService.suspendUser(userId);
+    return {
+      success: true,
+      message: result.message,
+    };
+  }
+
+  @Post('users/:id/unsuspend')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Unsuspend a user account' })
+  @ApiParam({ name: 'id', description: 'User ID to unsuspend' })
+  @ApiResponse({ status: 200, description: 'User unsuspended successfully' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - User is not suspended',
+  })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
+  async unsuspendUser(@Param('id') userId: string) {
+    const result = await this.adminService.unsuspendUser(userId);
+    return {
+      success: true,
+      message: result.message,
+    };
+  }
+
   @Get('teachers/pending')
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Get pending teacher verifications' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search by teacher name or email' })
-  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'Field to sort by' })
-  @ApiQuery({ name: 'order', required: false, enum: ['asc', 'desc'], description: 'Sort order' })
-  @ApiResponse({ status: 200, description: 'List of pending teacher verifications', type: AdminVerificationListResponseDto })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number for pagination',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Number of items per page',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by teacher name or email',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    type: String,
+    description: 'Field to sort by',
+  })
+  @ApiQuery({
+    name: 'order',
+    required: false,
+    enum: ['asc', 'desc'],
+    description: 'Sort order',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of pending teacher verifications',
+    type: AdminVerificationListResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async getPendingTeacherVerifications(
     @Query() query: PendingVerificationsQueryDto,
   ) {
@@ -85,11 +167,21 @@ export class AdminController {
   @ApiOperation({ summary: 'Approve teacher verification' })
   @ApiParam({ name: 'verificationId', description: 'Teacher verification ID' })
   @ApiBody({ description: 'Admin notes for approval', type: AdminNotesDto })
-  @ApiResponse({ status: 200, description: 'Teacher approved successfully', type: AdminVerificationActionResponseDto })
-  @ApiResponse({ status: 400, description: 'Bad Request - Verification already processed' })
+  @ApiResponse({
+    status: 200,
+    description: 'Teacher approved successfully',
+    type: AdminVerificationActionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Verification already processed',
+  })
   @ApiResponse({ status: 404, description: 'Verification not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async approveTeacher(
     @Param('verificationId') verificationId: string,
     @Body() body: AdminNotesDto,
@@ -113,11 +205,21 @@ export class AdminController {
   @ApiOperation({ summary: 'Reject teacher verification' })
   @ApiParam({ name: 'verificationId', description: 'Teacher verification ID' })
   @ApiBody({ description: 'Admin notes for rejection', type: AdminNotesDto })
-  @ApiResponse({ status: 200, description: 'Teacher rejected successfully', type: AdminVerificationActionResponseDto })
-  @ApiResponse({ status: 400, description: 'Bad Request - Verification already processed' })
+  @ApiResponse({
+    status: 200,
+    description: 'Teacher rejected successfully',
+    type: AdminVerificationActionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Verification already processed',
+  })
   @ApiResponse({ status: 404, description: 'Verification not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async rejectTeacher(
     @Param('verificationId') verificationId: string,
     @Body() body: AdminNotesDto,
@@ -139,16 +241,58 @@ export class AdminController {
   @Get('courses')
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Get all courses with admin access' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number for pagination' })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Number of items per page' })
-  @ApiQuery({ name: 'status', required: false, enum: CourseStatus, description: 'Filter by course status' })
-  @ApiQuery({ name: 'category', required: false, type: String, description: 'Filter by category slug' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search by course title or description' })
-  @ApiQuery({ name: 'sortBy', required: false, type: String, description: 'Field to sort by' })
-  @ApiQuery({ name: 'order', required: false, enum: ['asc', 'desc'], description: 'Sort order' })
-  @ApiResponse({ status: 200, description: 'List of courses', type: AdminCourseListResponseDto })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number for pagination',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Number of items per page',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: CourseStatus,
+    description: 'Filter by course status',
+  })
+  @ApiQuery({
+    name: 'category',
+    required: false,
+    type: String,
+    description: 'Filter by category slug',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by course title or description',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    type: String,
+    description: 'Field to sort by',
+  })
+  @ApiQuery({
+    name: 'order',
+    required: false,
+    enum: ['asc', 'desc'],
+    description: 'Sort order',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of courses',
+    type: AdminCourseListResponseDto,
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async getAllCourses(@Query() query: AdminCoursesQueryDto) {
     const result = await this.adminService.getAllCourses(query);
 
@@ -162,11 +306,21 @@ export class AdminController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Unpublish a course' })
   @ApiParam({ name: 'courseId', description: 'Course ID to unpublish' })
-  @ApiResponse({ status: 200, description: 'Course unpublished successfully', type: AdminCourseActionResponseDto })
-  @ApiResponse({ status: 400, description: 'Bad Request - Course already in draft status' })
+  @ApiResponse({
+    status: 200,
+    description: 'Course unpublished successfully',
+    type: AdminCourseActionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Course already in draft status',
+  })
   @ApiResponse({ status: 404, description: 'Course not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async unpublishCourse(
     @Param('courseId') courseId: string,
     @GetUser('id') adminId: string,
@@ -184,11 +338,21 @@ export class AdminController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Delete a course' })
   @ApiParam({ name: 'courseId', description: 'Course ID to delete' })
-  @ApiResponse({ status: 200, description: 'Course deleted successfully', type: AdminCourseActionResponseDto })
-  @ApiResponse({ status: 400, description: 'Bad Request - Course has active enrollments' })
+  @ApiResponse({
+    status: 200,
+    description: 'Course deleted successfully',
+    type: AdminCourseActionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Course has active enrollments',
+  })
   @ApiResponse({ status: 404, description: 'Course not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async deleteCourse(
     @Param('courseId') courseId: string,
     @GetUser('id') adminId: string,
