@@ -28,9 +28,14 @@ async function main() {
 
   // Clear existing data (in correct order due to foreign key constraints)
   console.log('🧹 Clearing existing data...');
+  await prisma.$executeRawUnsafe('DELETE FROM "_UserWishlist";');
+  await prisma.lessonAnswer.deleteMany();
+  await prisma.lessonQuestion.deleteMany();
+  await prisma.lessonNote.deleteMany();
   await prisma.notification.deleteMany();
   await prisma.rating.deleteMany();
   await prisma.certificate.deleteMany();
+  await prisma.payoutRequest.deleteMany();
   await prisma.payment.deleteMany();
   await prisma.lessonProgress.deleteMany();
   await prisma.studentAnswer.deleteMany();
@@ -64,6 +69,7 @@ async function main() {
       role: UserRole.ADMIN,
       phoneNumber: '+251911111111',
       bio: 'Platform administrator responsible for managing Ethio-Study',
+      isEmailVerified: true,
     },
   });
 
@@ -78,6 +84,7 @@ async function main() {
         role: UserRole.TEACHER,
         phoneNumber: '+251922222222',
         bio: 'Mathematics instructor with 10+ years of teaching experience at Addis Ababa University',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -89,6 +96,7 @@ async function main() {
         role: UserRole.TEACHER,
         phoneNumber: '+251933333333',
         bio: 'Physics professor specializing in quantum mechanics and classical physics',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -100,6 +108,7 @@ async function main() {
         role: UserRole.TEACHER,
         phoneNumber: '+251944444444',
         bio: 'Software engineer and computer science instructor with industry experience',
+        isEmailVerified: true,
       },
     }),
   ]);
@@ -115,6 +124,7 @@ async function main() {
         role: UserRole.STUDENT,
         phoneNumber: '+251955555555',
         bio: 'Computer Science student at Addis Ababa University',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -126,6 +136,7 @@ async function main() {
         role: UserRole.STUDENT,
         phoneNumber: '+251966666666',
         bio: 'High school student preparing for university entrance exams',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -137,6 +148,7 @@ async function main() {
         role: UserRole.STUDENT,
         phoneNumber: '+251977777777',
         bio: 'Engineering student interested in mathematics and physics',
+        isEmailVerified: true,
       },
     }),
     prisma.user.create({
@@ -175,6 +187,15 @@ async function main() {
         expertise: ['Calculus', 'Algebra', 'Statistics', 'Trigonometry'],
         status: VerificationStatus.APPROVED,
         totalEarnings: 12500.75,
+        availableBalance: 8500.75, // Assuming they withdrew 4,000 previously
+        savedBankName: 'Commercial Bank of Ethiopia',
+        savedAccountName: 'Alemayehu Kebede',
+        savedAccountNumber: '1000123456789',
+        socialLinks: {
+          twitter: 'https://twitter.com/mathprof',
+          linkedin: 'https://linkedin.com/in/mathprof',
+          website: 'https://mathprof.com',
+        },
       },
     }),
     prisma.teacherProfile.create({
@@ -190,6 +211,10 @@ async function main() {
         ],
         status: VerificationStatus.APPROVED,
         totalEarnings: 8900.5,
+        availableBalance: 8900.5,
+        savedBankName: 'Awash Bank',
+        savedAccountName: 'Selam Tesfaye',
+        savedAccountNumber: 'AW-456789123',
       },
     }),
     prisma.teacherProfile.create({
@@ -206,6 +231,11 @@ async function main() {
         ],
         status: VerificationStatus.PENDING,
         totalEarnings: 0,
+        availableBalance: 0,
+        socialLinks: {
+          github: 'https://github.com/coderguy',
+          twitter: 'https://twitter.com/coderguy',
+        },
       },
     }),
   ]);
@@ -978,6 +1008,136 @@ async function main() {
     }),
   ]);
 
+  // ========== CREATE LESSON NOTES ==========
+  console.log('📝 Creating lesson notes...');
+
+  await Promise.all([
+    // Student 1 notes on Calculus Lesson 1
+    prisma.lessonNote.create({
+      data: {
+        content: 'This definition of limits is crucial. Remember to review it.',
+        timestamp: 120, // 2 minutes in
+        lessonId: calculusLessons[0].id,
+        studentId: students[0].id,
+      },
+    }),
+    prisma.lessonNote.create({
+      data: {
+        content:
+          'Differentiation rules: Power rule, Product rule, Quotient rule.',
+        timestamp: 450, // 7.5 minutes in
+        lessonId: calculusLessons[0].id, // Note on same lesson
+        studentId: students[0].id,
+      },
+    }),
+
+    // Student 1 notes on Calculus Lesson 2
+    prisma.lessonNote.create({
+      data: {
+        content:
+          'Need to practice more limit problems with trigonometric functions.',
+        timestamp: 300, // 5 minutes in
+        lessonId: calculusLessons[1].id,
+        studentId: students[0].id,
+      },
+    }),
+
+    // Student 3 notes on Physics Lesson 1
+    prisma.lessonNote.create({
+      data: {
+        content:
+          "Newton's First Law: Inertia. Objects resist changes in motion.",
+        timestamp: 60, // 1 minute in
+        lessonId: physicsLessons[0].id,
+        studentId: students[2].id,
+      },
+    }),
+  ]);
+
+  // ========== CREATE Q&A ==========
+  console.log('��� Creating Q&A...');
+  const sampleQuestion = await prisma.lessonQuestion.create({
+    data: {
+      title: 'How do I handle Next.js layouts?',
+      content:
+        "I'm confused about when to use client vs server components in layouts.",
+      lessonId: calculusLessons[0].id,
+      courseId: calculusCourse.id,
+      authorId: students[0].id,
+      upvotes: 1,
+      voters: [students[1].id],
+    },
+  });
+
+  const sampleAnswer = await prisma.lessonAnswer.create({
+    data: {
+      content:
+        'Layouts preserve state and do not re-render on navigation. Use server components mostly.',
+      questionId: sampleQuestion.id,
+      authorId: teachers[0].id,
+      upvotes: 2,
+      voters: [students[0].id, students[1].id],
+    },
+  });
+
+  await prisma.lessonAnswer.create({
+    data: {
+      content: 'Thanks for clarifying!',
+      questionId: sampleQuestion.id,
+      authorId: students[0].id,
+      parentAnswerId: sampleAnswer.id,
+    },
+  });
+
+  // ========== ADD WISHLISTS ==========
+  console.log('⭐ Adding courses to wishlists...');
+
+  await prisma.user.update({
+    where: { id: students[0].id },
+    data: {
+      wishlist: {
+        connect: [{ id: pythonCourse.id }, { id: calculusCourse.id }],
+      },
+    },
+  });
+
+  await prisma.user.update({
+    where: { id: students[1].id },
+    data: {
+      wishlist: {
+        connect: [{ id: physicsCourse.id }],
+      },
+    },
+  });
+
+  // ========== CREATE PAYOUT REQUESTS ==========
+  console.log('💸 Creating payout requests...');
+
+  await prisma.payoutRequest.create({
+    data: {
+      teacherId: teacherProfiles[0].id,
+      amount: 4000,
+      status: 'PAID',
+      bankName: 'Commercial Bank of Ethiopia',
+      accountName: 'Alemayehu Kebede',
+      accountNumber: '1000123456789',
+      transactionRef: 'CHAPA-12398188188',
+      requestedAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000), // 7 days ago
+      processedAt: new Date(Date.now() - 6 * 24 * 60 * 60 * 1000), // 6 days ago
+    },
+  });
+
+  await prisma.payoutRequest.create({
+    data: {
+      teacherId: teacherProfiles[0].id,
+      amount: 1500,
+      status: 'PENDING',
+      bankName: 'Bank of Abyssinia',
+      accountName: 'Alemayehu Kebede',
+      accountNumber: 'BOA-123456',
+    },
+  });
+
   console.log('✅ Database seeding completed successfully!');
   console.log('\n📊 Seed Summary:');
   console.log(
@@ -996,6 +1156,7 @@ async function main() {
   console.log(`   🔔 Notifications: ${await prisma.notification.count()}`);
   console.log(`   📊 Lesson Progress: ${await prisma.lessonProgress.count()}`);
   console.log(`   🎯 Quiz Attempts: ${await prisma.quizAttempt.count()}`);
+  console.log(`   📝 Lesson Notes: ${await prisma.lessonNote.count()}`);
 }
 
 main()

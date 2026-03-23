@@ -38,3 +38,15 @@ export class SigninDto {
   @IsNotEmpty()
   password: string;
 }
+
+export class VerifyEmailDto {
+  @IsString()
+  @IsNotEmpty()
+  token: string;
+}
+
+export class ResendVerificationEmailDto {
+  @IsEmail()
+  @IsNotEmpty()
+  email: string;
+}
