@@ -62,6 +62,16 @@ export class AuthService {
     // if password incorrect throw exception
     if (!pwMatches) throw new ForbiddenException('Credentials incorrect');
 
+    // Check if 2FA is enabled
+    if (user.isTwoFactorEnabled) {
+      return {
+        success: true,
+        message: '2FA code required.',
+        requires2FA: true,
+        userId: user.id,
+      };
+    }
+
     const tokens = await this.getTokens(user.id, user.email, user.role);
     await this.updateRefreshToken(user.id, tokens.refresh_token);
 
