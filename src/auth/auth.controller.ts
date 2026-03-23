@@ -10,7 +10,13 @@ import {
   Req,
   Res,
 } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
+import { TwoFactorService } from './two-factor.service';
+import { SigninDto, SignupDto } from './dto/auth.dto';
+import { Verify2FADto, Verify2FALoginDto } from './dto/two-factor.dto';
+import { AuthService } from './auth.service';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { Response } from 'express';
 import { AuthGuard } from '@nestjs/passport';
 import {
@@ -40,7 +46,10 @@ import { ThrottleAuth } from '../common/decorators/custom-throttle.decorator';
 @ApiTags('Auth')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) {}
+  constructor(
+    private readonly authService: AuthService,
+    private readonly twoFactorService: TwoFactorService,
+  ) {}
 
   @ApiOperation({ summary: 'Register a new user' })
   @Post('register')
@@ -111,25 +120,70 @@ export class AuthController {
     };
   }
 
-  // Google OAuth routes
-  @ApiExcludeEndpoint()
-  @Get('google')
-  @UseGuards(AuthGuard('google'))
-  async googleAuth(@Req() req, @Res() res: Response) {
-    res.redirect(
-      process.env.FRONTEND_URL || 'http://localhost:3000/auth/callback',
-    );
+
+
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Setup 2FA - Generate QR code and secret' })
+  @UseGuards(JwtGuard)
+  @Post('2fa/setup')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'QR code and secret generated',
+    schema: {
+      type: 'object',
+      properties: {
+        otpauthUrl: { type: 'string', example: 'otpauth://totp/MyApp:email@example.com?secret=JBSWY3DPEHPK3PXP&issuer=MyApp' },
+        qrCodeDataUrl: { type: 'string', example: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...' },
+        secret: { type: 'string', example: 'JBSWY3DPEHPK3PXP' },
+      },
+    },
+  })
+  async setup2FA(@GetUser('id') userId: string) {
+    return this.twoFactorService.setup2FA(userId);
   }
 
-  @ApiExcludeEndpoint()
-  @Get('google/callback')
-  @UseGuards(AuthGuard('google'))
-  async googleAuthRedirect(@Req() req, @Res() res: Response) {
-    const result = await this.authService.googleLogin(req);
-    res.redirect(
-      `${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/callback?accessToken=${result.data.tokens.accessToken}&refreshToken=${result.data.tokens.refreshToken}`,
-    );
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Verify 2FA code and enable 2FA' })
+  @UseGuards(JwtGuard)
+  @Post('2fa/verify')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: '2FA enabled successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Two-factor authentication enabled successfully.' },
+      },
+    },
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Invalid TOTP code',
+    schema: {
+      type: 'object',
+      properties: {
+        error: { type: 'string', example: 'Invalid authentication code.' },
+      },
+    },
+  })
+  async enable2FA(@GetUser('id') userId: string, @Body() dto: Verify2FADto) {
+    return this.twoFactorService.enable2FA(userId, dto.totpCode);
   }
+
+  @ApiBearerAuth()
+  @ApiOperation({ summary: 'Disable 2FA' })
+  @UseGuards(JwtGuard)
+  @Post('2fa/disable')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: '2FA disabled successfully',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Two-factor authentication disabled successfully.' },
 
   // ==================== PASSWORD RESET ====================
 
@@ -165,6 +219,37 @@ export class AuthController {
     },
   })
   @ApiResponse({
+    status: 400,
+    description: 'Invalid TOTP code',
+    schema: {
+      type: 'object',
+      properties: {
+        error: { type: 'string', example: 'Invalid authentication code.' },
+      },
+    },
+  })
+  async disable2FA(@GetUser('id') userId: string, @Body() dto: Verify2FADto) {
+    return this.twoFactorService.disable2FA(userId, dto.totpCode);
+  }
+
+  @ApiOperation({ summary: 'Verify 2FA code for login' })
+  @Post('2fa/verify-login')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'Login successful',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        message: { type: 'string', example: 'Login successful.' },
+        data: {
+          type: 'object',
+          properties: {
+            user: { type: 'object' },
+            tokens: { type: 'object' },
+          },
+        },
     status: 200,
     description: 'Token invalid or expired',
     schema: {
@@ -194,6 +279,17 @@ export class AuthController {
   })
   @ApiResponse({
     status: 400,
+    description: 'Invalid TOTP code',
+    schema: {
+      type: 'object',
+      properties: {
+        error: { type: 'string', example: 'Invalid authentication code.' },
+      },
+    },
+  })
+  async verify2FALogin(@Body() dto: Verify2FALoginDto) {
+    return this.twoFactorService.verify2FALogin(dto.userId, dto.totpCode);
+
     description: 'Token invalid or passwords do not match',
     schema: {
       type: 'object',

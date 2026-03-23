@@ -114,7 +114,50 @@ export class AdminService {
     };
   }
 
-  async approveTeacher(verificationId: string, notes: string, adminId: string) {
+  async getVerificationById(verificationId: string) {
+    const verification = await this.prisma.teacherVerification.findUnique({
+      where: { id: verificationId },
+      include: {
+        teacher: {
+          include: {
+            user: true,
+          },
+        },
+      },
+    });
+
+    if (!verification) {
+      throw new NotFoundException('Verification not found');
+    }
+
+    return {
+      id: verification.id,
+      status: verification.status,
+      documentUrl: verification.documentUrl,
+      documentType: verification.documentType,
+      adminNotes: verification.adminNotes,
+      reviewedAt: verification.reviewedAt,
+      reviewedBy: verification.reviewedBy,
+      createdAt: verification.createdAt,
+      teacher: {
+        id: verification.teacher.id,
+        headline: verification.teacher.headline,
+        user: {
+          id: verification.teacher.user.id,
+          firstName: verification.teacher.user.firstName,
+          lastName: verification.teacher.user.lastName,
+          email: verification.teacher.user.email,
+        },
+      },
+    };
+  }
+
+
+   async approveTeacher(
+    verificationId: string,
+    notes: string,
+    adminId: string,
+  ) {
     const verification = await this.prisma.teacherVerification.findUnique({
       where: { id: verificationId },
       include: {
@@ -435,6 +478,111 @@ export class AdminService {
       title: updatedCourse.title,
       status: updatedCourse.status,
       deletedAt: new Date(),
+    };
+  }
+
+  // ==================== COURSE APPROVAL / REJECTION ====================
+
+  async approveCourse(courseId: string, notes: string, adminId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        teacher: {
+          include: { user: true },
+        },
+      },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    if (course.status !== CourseStatus.PENDING_REVIEW) {
+      throw new BadRequestException(
+        'Only courses pending review can be approved',
+      );
+    }
+
+    const updatedCourse = await this.prisma.course.update({
+      where: { id: courseId },
+      data: {
+        status: CourseStatus.PUBLISHED,
+        publishedAt: new Date(),
+      },
+    });
+
+    // Notify teacher with email
+    const message = notes
+      ? `Your course "${course.title}" has been approved and is now published. Admin notes: ${notes}`
+      : `Your course "${course.title}" has been approved and is now published.`;
+
+    await this.notificationsService.createNotification({
+      userId: course.teacher.userId,
+      title: 'Course Approved!',
+      message,
+      type: 'COURSE',
+      data: { courseId, courseTitle: course.title, notes },
+      sendEmail: true,
+    });
+
+    console.log(`Admin ${adminId} APPROVED course ${courseId}`);
+
+    return {
+      id: updatedCourse.id,
+      title: updatedCourse.title,
+      status: updatedCourse.status,
+      updatedAt: updatedCourse.updatedAt,
+    };
+  }
+
+  async rejectCourse(courseId: string, notes: string, adminId: string) {
+    const course = await this.prisma.course.findUnique({
+      where: { id: courseId },
+      include: {
+        teacher: {
+          include: { user: true },
+        },
+      },
+    });
+
+    if (!course) {
+      throw new NotFoundException('Course not found');
+    }
+
+    if (course.status !== CourseStatus.PENDING_REVIEW) {
+      throw new BadRequestException(
+        'Only courses pending review can be rejected',
+      );
+    }
+
+    const updatedCourse = await this.prisma.course.update({
+      where: { id: courseId },
+      data: {
+        status: CourseStatus.REJECTED,
+      },
+    });
+
+    // Notify teacher with email
+    const message = notes
+      ? `Your course "${course.title}" has been rejected. Reason: ${notes}`
+      : `Your course "${course.title}" has been rejected. Please review and resubmit.`;
+
+    await this.notificationsService.createNotification({
+      userId: course.teacher.userId,
+      title: 'Course Rejected',
+      message,
+      type: 'COURSE',
+      data: { courseId, courseTitle: course.title, notes },
+      sendEmail: true,
+    });
+
+    console.log(`Admin ${adminId} REJECTED course ${courseId}`);
+
+    return {
+      id: updatedCourse.id,
+      title: updatedCourse.title,
+      status: updatedCourse.status,
+      updatedAt: updatedCourse.updatedAt,
     };
   }
 }

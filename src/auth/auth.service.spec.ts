@@ -1,10 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { AuthService } from './auth.service';
 import { PrismaService } from '../prisma/prisma.service';
-import { NotificationsService } from '../notifications/notifications.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { ForbiddenException } from '@nestjs/common';
 import * as argon from 'argon2';
 
 // Mock argon2
@@ -21,18 +20,6 @@ describe('AuthService', () => {
       update: jest.fn(),
       updateMany: jest.fn(),
     },
-    passwordResetToken: {
-      deleteMany: jest.fn(),
-      create: jest.fn(),
-      findUnique: jest.fn(),
-      update: jest.fn(),
-    },
-    $transaction: jest.fn((callbacks) => {
-      if (Array.isArray(callbacks)) {
-        return Promise.all(callbacks.map((cb) => cb));
-      }
-      return callbacks(mockPrisma);
-    }),
   };
 
   const mockJwtService = {
@@ -40,11 +27,11 @@ describe('AuthService', () => {
   };
 
   const mockConfigService = {
-    get: jest.fn().mockReturnValue('mock-secret'),
-  };
-
-  const mockNotificationsService = {
-    sendPasswordResetEmail: jest.fn().mockResolvedValue(undefined),
+    get: jest.fn().mockImplementation((key: string) => {
+      if (key === 'JWT_SECRET') return 'mock-secret';
+      if (key === 'JWT_REFRESH_SECRET') return 'mock-refresh-secret';
+      return null;
+    }),
   };
 
   beforeEach(async () => {
@@ -54,7 +41,6 @@ describe('AuthService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         { provide: JwtService, useValue: mockJwtService },
         { provide: ConfigService, useValue: mockConfigService },
-        { provide: NotificationsService, useValue: mockNotificationsService },
       ],
     }).compile();
 
@@ -69,208 +55,127 @@ describe('AuthService', () => {
     expect(service).toBeDefined();
   });
 
-  // ==================== PASSWORD RESET TESTS ====================
-
-  describe('forgotPassword', () => {
-    it('should generate reset token and send email for existing user', async () => {
-      const dto = { email: 'test@example.com' };
+  describe('signin', () => {
+    it('should return tokens for successful login without 2FA', async () => {
       const mockUser = {
         id: 'user_1',
         email: 'test@example.com',
+        password: 'hashed_password',
         firstName: 'John',
+        lastName: 'Doe',
+        role: 'STUDENT',
+        isTwoFactorEnabled: false,
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
-      mockPrisma.passwordResetToken.deleteMany.mockResolvedValue({ count: 0 });
-      mockPrisma.passwordResetToken.create.mockResolvedValue({
-        id: 'token_1',
-        userId: 'user_1',
-        token: 'mock-token',
+      mockedArgon.verify.mockResolvedValue(true);
+      mockedArgon.hash.mockResolvedValue('hashed_token');
+      mockPrisma.user.update.mockResolvedValue(mockUser);
+
+      const result = await service.signin({
+        email: 'test@example.com',
+        password: 'password123',
       });
 
-      const result = await service.forgotPassword(dto);
-
-      expect(result).toEqual({
-        message: 'Password reset link has been sent via email.',
-      });
-      expect(mockPrisma.passwordResetToken.deleteMany).toHaveBeenCalledWith({
-        where: { userId: 'user_1' },
-      });
-      expect(mockPrisma.passwordResetToken.create).toHaveBeenCalled();
-      expect(mockNotificationsService.sendPasswordResetEmail).toHaveBeenCalled();
+      expect(result).toHaveProperty('success', true);
+      expect(result).not.toHaveProperty('requires2FA');
     });
 
-    it('should return same message for non-existent email (security)', async () => {
-      const dto = { email: 'nonexistent@example.com' };
+    it('should return 2FA required response when 2FA is enabled', async () => {
+      const mockUser = {
+        id: 'user_1',
+        email: 'test@example.com',
+        password: 'hashed_password',
+        firstName: 'John',
+        lastName: 'Doe',
+        role: 'STUDENT',
+        isTwoFactorEnabled: true,
+      };
 
+      mockPrisma.user.findUnique.mockResolvedValue(mockUser);
+      mockedArgon.verify.mockResolvedValue(true);
+
+      const result = await service.signin({
+        email: 'test@example.com',
+        password: 'password123',
+      });
+
+      expect(result).toHaveProperty('requires2FA', true);
+      expect(result).toHaveProperty('userId', 'user_1');
+      expect(result).toHaveProperty('message', '2FA code required.');
+    });
+
+    it('should throw ForbiddenException for invalid email', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      const result = await service.forgotPassword(dto);
+      await expect(
+        service.signin({
+          email: 'invalid@example.com',
+          password: 'password123',
+        }),
+      ).rejects.toThrow(ForbiddenException);
+    });
 
-      expect(result).toEqual({
-        message: 'Password reset link has been sent via email.',
-      });
-      // Should NOT try to create a token for non-existent user
-      expect(mockPrisma.passwordResetToken.create).not.toHaveBeenCalled();
+    it('should throw ForbiddenException for invalid password', async () => {
+      const mockUser = {
+        id: 'user_1',
+        email: 'test@example.com',
+        password: 'hashed_password',
+      };
+
+      mockPrisma.user.findUnique.mockResolvedValue(mockUser);
+      mockedArgon.verify.mockResolvedValue(false);
+
+      await expect(
+        service.signin({
+          email: 'test@example.com',
+          password: 'wrongpassword',
+        }),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 
-  describe('verifyResetToken', () => {
-    it('should return valid for a valid token', async () => {
-      const futureDate = new Date();
-      futureDate.setHours(futureDate.getHours() + 1);
+  describe('signup', () => {
+    it('should create a new user and return tokens', async () => {
+      const mockUser = {
+        id: 'user_1',
+        email: 'newuser@example.com',
+        firstName: 'Jane',
+        lastName: 'Doe',
+        role: 'STUDENT',
+      };
 
-      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
-        id: 'token_1',
-        userId: 'user_1',
-        token: 'valid-token',
-        expiresAt: futureDate,
-        usedAt: null,
-        user: { id: 'user_1', email: 'test@example.com' },
+      mockPrisma.user.create.mockResolvedValue(mockUser);
+      mockedArgon.hash.mockResolvedValue('hashed_password');
+      mockPrisma.user.update.mockResolvedValue(mockUser);
+
+      const result = await service.signup({
+        email: 'newuser@example.com',
+        password: 'password123',
+        firstName: 'Jane',
+        lastName: 'Doe',
       });
 
-      const result = await service.verifyResetToken('valid-token');
-
-      expect(result).toEqual({
-        tokenValid: true,
-        userId: 'user_1',
-      });
-    });
-
-    it('should return invalid for non-existent token', async () => {
-      mockPrisma.passwordResetToken.findUnique.mockResolvedValue(null);
-
-      const result = await service.verifyResetToken('invalid-token');
-
-      expect(result).toEqual({
-        tokenValid: false,
-        message: 'Token is invalid or expired.',
-      });
-    });
-
-    it('should return invalid for already used token', async () => {
-      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
-        id: 'token_1',
-        userId: 'user_1',
-        token: 'used-token',
-        expiresAt: new Date(Date.now() + 3600000),
-        usedAt: new Date(),
-        user: { id: 'user_1' },
-      });
-
-      const result = await service.verifyResetToken('used-token');
-
-      expect(result).toEqual({
-        tokenValid: false,
-        message: 'Token has already been used.',
-      });
-    });
-
-    it('should return invalid for expired token', async () => {
-      const pastDate = new Date();
-      pastDate.setHours(pastDate.getHours() - 1);
-
-      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
-        id: 'token_1',
-        userId: 'user_1',
-        token: 'expired-token',
-        expiresAt: pastDate,
-        usedAt: null,
-        user: { id: 'user_1' },
-      });
-
-      const result = await service.verifyResetToken('expired-token');
-
-      expect(result).toEqual({
-        tokenValid: false,
-        message: 'Token is invalid or expired.',
-      });
+      expect(result).toHaveProperty('success', true);
+      expect(result.data.user.email).toBe('newuser@example.com');
     });
   });
 
-  describe('resetPassword', () => {
-    const dto = {
-      token: 'valid-token',
-      newPassword: 'NewStrongPassword123!',
-      confirmPassword: 'NewStrongPassword123!',
-    };
+  describe('logout', () => {
+    it('should clear refresh token for user', async () => {
+      mockPrisma.user.updateMany.mockResolvedValue({ count: 1 });
 
-    it('should reset password successfully', async () => {
-      const futureDate = new Date();
-      futureDate.setHours(futureDate.getHours() + 1);
+      await service.logout('user_1');
 
-      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
-        id: 'token_1',
-        userId: 'user_1',
-        token: 'valid-token',
-        expiresAt: futureDate,
-        usedAt: null,
-        user: { id: 'user_1', password: 'old-hashed-password' },
+      expect(mockPrisma.user.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'user_1',
+          hashedRefreshToken: { not: null },
+        },
+        data: {
+          hashedRefreshToken: null,
+        },
       });
-
-      mockedArgon.hash.mockResolvedValue('new-hashed-password');
-      mockPrisma.user.update.mockResolvedValue({ id: 'user_1' });
-      mockPrisma.passwordResetToken.update.mockResolvedValue({ id: 'token_1' });
-
-      const result = await service.resetPassword(dto);
-
-      expect(result).toEqual({
-        message: 'Password successfully reset.',
-      });
-      expect(mockPrisma.$transaction).toHaveBeenCalled();
-    });
-
-    it('should throw BadRequestException if passwords do not match', async () => {
-      const invalidDto = {
-        token: 'valid-token',
-        newPassword: 'NewStrongPassword123!',
-        confirmPassword: 'DifferentPassword456!',
-      };
-
-      await expect(service.resetPassword(invalidDto)).rejects.toThrow(
-        BadRequestException,
-      );
-    });
-
-    it('should throw BadRequestException if password does not meet strength requirements', async () => {
-      const weakPasswordDto = {
-        token: 'valid-token',
-        newPassword: 'weak',
-        confirmPassword: 'weak',
-      };
-
-      await expect(service.resetPassword(weakPasswordDto)).rejects.toThrow(
-        BadRequestException,
-      );
-    });
-
-    it('should throw BadRequestException for invalid token', async () => {
-      mockPrisma.passwordResetToken.findUnique.mockResolvedValue(null);
-
-      await expect(service.resetPassword(dto)).rejects.toThrow(
-        BadRequestException,
-      );
-      await expect(service.resetPassword(dto)).rejects.toThrow(
-        'Token is invalid or expired.',
-      );
-    });
-
-    it('should throw BadRequestException for expired token', async () => {
-      const pastDate = new Date();
-      pastDate.setHours(pastDate.getHours() - 1);
-
-      mockPrisma.passwordResetToken.findUnique.mockResolvedValue({
-        id: 'token_1',
-        userId: 'user_1',
-        token: 'expired-token',
-        expiresAt: pastDate,
-        usedAt: null,
-        user: { id: 'user_1' },
-      });
-
-      await expect(service.resetPassword(dto)).rejects.toThrow(
-        BadRequestException,
-      );
     });
   });
 });
