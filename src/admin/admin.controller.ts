@@ -365,4 +365,60 @@ export class AdminController {
       data: result,
     };
   }
+
+  @Post('courses/:courseId/approve')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Approve a course pending review' })
+  @ApiParam({ name: 'courseId', description: 'Course ID to approve' })
+  @ApiBody({ description: 'Admin notes for approval', type: AdminNotesDto })
+  @ApiResponse({ status: 200, description: 'Course approved successfully', type: AdminCourseActionResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad Request - Course is not pending review' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  async approveCourse(
+    @Param('courseId') courseId: string,
+    @Body() body: AdminNotesDto,
+    @GetUser('id') adminId: string,
+  ) {
+    const result = await this.adminService.approveCourse(
+      courseId,
+      body.notes ?? '',
+      adminId,
+    );
+
+    return {
+      success: true,
+      message: 'Course approved successfully',
+      data: result,
+    };
+  }
+
+  @Post('courses/:courseId/reject')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Reject a course pending review' })
+  @ApiParam({ name: 'courseId', description: 'Course ID to reject' })
+  @ApiBody({ description: 'Admin notes for rejection', type: AdminNotesDto })
+  @ApiResponse({ status: 200, description: 'Course rejected successfully', type: AdminCourseActionResponseDto })
+  @ApiResponse({ status: 400, description: 'Bad Request - Course is not pending review' })
+  @ApiResponse({ status: 404, description: 'Course not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  async rejectCourse(
+    @Param('courseId') courseId: string,
+    @Body() body: AdminNotesDto,
+    @GetUser('id') adminId: string,
+  ) {
+    const result = await this.adminService.rejectCourse(
+      courseId,
+      body.notes ?? '',
+      adminId,
+    );
+
+    return {
+      success: true,
+      message: 'Course rejected successfully',
+      data: result,
+    };
+  }
 }
