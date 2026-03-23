@@ -64,6 +64,87 @@ describe('AdminService', () => {
     expect(service).toBeDefined();
   });
 
+  // ==================== GET VERIFICATION BY ID TESTS ====================
+
+  describe('getVerificationById', () => {
+    it('should return verification details with teacher and user info', async () => {
+      const mockVerification = {
+        id: 'verification_1',
+        status: VerificationStatus.PENDING,
+        documentUrl: '/uploads/verifications/doc.pdf',
+        documentType: 'national_id',
+        adminNotes: null,
+        reviewedAt: null,
+        reviewedBy: null,
+        createdAt: new Date('2024-01-20T08:00:00Z'),
+        teacher: {
+          id: 'teacher_1',
+          headline: 'Math Teacher',
+          user: {
+            id: 'user_1',
+            firstName: 'Abebe',
+            lastName: 'Kebede',
+            email: 'abebe@example.com',
+          },
+        },
+      };
+
+      mockPrisma.teacherVerification.findUnique.mockResolvedValue(mockVerification);
+
+      const result = await service.getVerificationById('verification_1');
+
+      expect(result.id).toBe('verification_1');
+      expect(result.status).toBe(VerificationStatus.PENDING);
+      expect(result.documentUrl).toBe('/uploads/verifications/doc.pdf');
+      expect(result.documentType).toBe('national_id');
+      expect(result.teacher.id).toBe('teacher_1');
+      expect(result.teacher.headline).toBe('Math Teacher');
+      expect(result.teacher.user.firstName).toBe('Abebe');
+      expect(result.teacher.user.lastName).toBe('Kebede');
+      expect(result.teacher.user.email).toBe('abebe@example.com');
+    });
+
+    it('should return verification with admin notes if reviewed', async () => {
+      const mockVerification = {
+        id: 'verification_1',
+        status: VerificationStatus.APPROVED,
+        documentUrl: '/uploads/verifications/doc.pdf',
+        documentType: 'degree_certificate',
+        adminNotes: 'Documents verified',
+        reviewedAt: new Date('2024-01-21T10:00:00Z'),
+        reviewedBy: 'admin_1',
+        createdAt: new Date('2024-01-20T08:00:00Z'),
+        teacher: {
+          id: 'teacher_1',
+          headline: 'Science Teacher',
+          user: {
+            id: 'user_1',
+            firstName: 'John',
+            lastName: 'Doe',
+            email: 'john@example.com',
+          },
+        },
+      };
+
+      mockPrisma.teacherVerification.findUnique.mockResolvedValue(mockVerification);
+
+      const result = await service.getVerificationById('verification_1');
+
+      expect(result.status).toBe(VerificationStatus.APPROVED);
+      expect(result.adminNotes).toBe('Documents verified');
+      expect(result.reviewedBy).toBe('admin_1');
+      expect(result.reviewedAt).toEqual(new Date('2024-01-21T10:00:00Z'));
+    });
+
+    it('should throw NotFoundException if verification not found', async () => {
+      mockPrisma.teacherVerification.findUnique.mockResolvedValue(null);
+
+      await expect(service.getVerificationById('invalid_id')).rejects.toThrow(
+        NotFoundException,
+      );
+    });
+  });
+
   // ==================== COURSE MANAGEMENT TESTS ====================
 
   describe('getAllCourses', () => {

@@ -144,6 +144,60 @@ export class AdminCourseActionResponseDto {
   deletedAt?: Date;
 }
 
+export class AdminVerificationDetailUserDto {
+  @ApiProperty({ description: 'User ID' })
+  id: string;
+
+  @ApiProperty({ description: 'User first name' })
+  firstName: string;
+
+  @ApiProperty({ description: 'User last name' })
+  lastName: string;
+
+  @ApiProperty({ description: 'User email' })
+  email: string;
+}
+
+export class AdminVerificationDetailTeacherDto {
+  @ApiProperty({ description: 'Teacher profile ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Teacher headline' })
+  headline: string;
+
+  @ApiProperty({ description: 'User information' })
+  user: AdminVerificationDetailUserDto;
+}
+
+export class AdminVerificationDetailDto {
+  @ApiProperty({ description: 'Verification ID' })
+  id: string;
+
+  @ApiProperty({ description: 'Verification status' })
+  status: string;
+
+  @ApiProperty({ description: 'Document URL' })
+  documentUrl: string;
+
+  @ApiProperty({ description: 'Document type' })
+  documentType: string;
+
+  @ApiProperty({ description: 'Admin notes after review', nullable: true })
+  adminNotes: string | null;
+
+  @ApiProperty({ description: 'Review date', nullable: true })
+  reviewedAt: Date | null;
+
+  @ApiProperty({ description: 'Admin user ID who reviewed', nullable: true })
+  reviewedBy: string | null;
+
+  @ApiProperty({ description: 'Verification creation date' })
+  createdAt: Date;
+
+  @ApiProperty({ description: 'Teacher information' })
+  teacher: AdminVerificationDetailTeacherDto;
+}
+
 export class AdminSuccessResponseDto<T> {
   @ApiProperty({ description: 'Success status' })
   success: boolean;

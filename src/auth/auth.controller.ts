@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Post,
+  Query,
   UseGuards,
   Req,
   Res,
@@ -14,6 +15,24 @@ import { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
 import { SigninDto, SignupDto } from './dto/auth.dto';
 import { Verify2FADto, Verify2FALoginDto } from './dto/two-factor.dto';
+import { AuthService } from './auth.service';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
+import { Response } from 'express';
+import { AuthGuard } from '@nestjs/passport';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+  ApiExcludeEndpoint,
+  ApiQuery,
+} from '@nestjs/swagger';
+import {
+  SigninDto,
+  SignupDto,
+  VerifyEmailDto,
+  ResendVerificationEmailDto,
+} from './dto/auth.dto';
 import { JwtGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
 import { GetUser } from './decorators/get-user.decorators';
@@ -100,7 +119,7 @@ export class AuthController {
     };
   }
 
-  // ==================== TWO-FACTOR AUTHENTICATION ====================
+
 
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Setup 2FA - Generate QR code and secret' })
@@ -164,6 +183,37 @@ export class AuthController {
       type: 'object',
       properties: {
         message: { type: 'string', example: 'Two-factor authentication disabled successfully.' },
+
+  // ==================== PASSWORD RESET ====================
+
+  @ApiOperation({ summary: 'Request password reset link' })
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset link sent',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Password reset link has been sent via email.' },
+      },
+    },
+  })
+  async forgotPassword(@Body() dto: ForgotPasswordDto) {
+    return this.authService.forgotPassword(dto);
+  }
+
+  @ApiOperation({ summary: 'Verify password reset token' })
+  @Get('reset-password')
+  @ApiQuery({ name: 'token', description: 'Password reset token' })
+  @ApiResponse({
+    status: 200,
+    description: 'Token validation result',
+    schema: {
+      type: 'object',
+      properties: {
+        tokenValid: { type: 'boolean', example: true },
+        userId: { type: 'string', example: 'user-123' },
       },
     },
   })
@@ -199,6 +249,30 @@ export class AuthController {
             tokens: { type: 'object' },
           },
         },
+    status: 200,
+    description: 'Token invalid or expired',
+    schema: {
+      type: 'object',
+      properties: {
+        tokenValid: { type: 'boolean', example: false },
+        message: { type: 'string', example: 'Token is invalid or expired.' },
+      },
+    },
+  })
+  async verifyResetToken(@Query('token') token: string) {
+    return this.authService.verifyResetToken(token);
+  }
+
+  @ApiOperation({ summary: 'Reset password with token' })
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @ApiResponse({
+    status: 200,
+    description: 'Password reset successful',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Password successfully reset.' },
       },
     },
   })
@@ -214,5 +288,16 @@ export class AuthController {
   })
   async verify2FALogin(@Body() dto: Verify2FALoginDto) {
     return this.twoFactorService.verify2FALogin(dto.userId, dto.totpCode);
+
+    description: 'Token invalid or passwords do not match',
+    schema: {
+      type: 'object',
+      properties: {
+        message: { type: 'string', example: 'Token is invalid or expired.' },
+      },
+    },
+  })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    return this.authService.resetPassword(dto);
   }
 }
