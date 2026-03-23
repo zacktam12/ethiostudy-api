@@ -5,6 +5,10 @@ import {
   Get,
   Patch,
   Put,
+  Post,
+  Delete,
+  Param,
+  ForbiddenException,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -17,8 +21,11 @@ import { GetUser } from '../auth/decorators/get-user.decorators';
 import { User } from '../../generated/prisma/client';
 import { UpdateProfileDto } from './dto/update-users-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
+import { AddToWishlistDto } from './dto/add-to-wishlist.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 
+@ApiTags('Users')
+@ApiBearerAuth()
 @UseGuards(JwtGuard)
 @ApiTags('Users')
 @Controller('users')

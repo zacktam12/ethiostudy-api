@@ -7,10 +7,26 @@ import {
   Post,
   Query,
   UseGuards,
+  Req,
+  Res,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse, ApiQuery } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { SigninDto, SignupDto } from './dto/auth.dto';
+import { Response } from 'express';
+import { AuthGuard } from '@nestjs/passport';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+  ApiExcludeEndpoint,
+  ApiQuery,
+} from '@nestjs/swagger';
+import {
+  SigninDto,
+  SignupDto,
+  VerifyEmailDto,
+  ResendVerificationEmailDto,
+} from './dto/auth.dto';
 import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import { JwtGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
@@ -32,8 +48,23 @@ export class AuthController {
     const result = await this.authService.signup(dto);
     return {
       ...result,
-      message: 'Registration successful',
+      message:
+        'Registration successful. Please check your email to verify your account.',
     };
+  }
+
+  @ApiOperation({ summary: 'Verify email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
+  }
+
+  @ApiOperation({ summary: 'Resend verification email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('resend-verification')
+  async resendVerificationEmail(@Body() dto: ResendVerificationEmailDto) {
+    return this.authService.resendVerificationEmail(dto);
   }
 
   @ApiOperation({ summary: 'Login user' })
@@ -78,6 +109,26 @@ export class AuthController {
       message: 'This is a protected admin resource',
       user: user,
     };
+  }
+
+  // Google OAuth routes
+  @ApiExcludeEndpoint()
+  @Get('google')
+  @UseGuards(AuthGuard('google'))
+  async googleAuth(@Req() req, @Res() res: Response) {
+    res.redirect(
+      process.env.FRONTEND_URL || 'http://localhost:3000/auth/callback',
+    );
+  }
+
+  @ApiExcludeEndpoint()
+  @Get('google/callback')
+  @UseGuards(AuthGuard('google'))
+  async googleAuthRedirect(@Req() req, @Res() res: Response) {
+    const result = await this.authService.googleLogin(req);
+    res.redirect(
+      `${process.env.FRONTEND_URL || 'http://localhost:3000'}/auth/callback?accessToken=${result.data.tokens.accessToken}&refreshToken=${result.data.tokens.refreshToken}`,
+    );
   }
 
   // ==================== PASSWORD RESET ====================

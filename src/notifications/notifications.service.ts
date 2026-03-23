@@ -37,7 +37,8 @@ export class NotificationsService {
     const smtpPort = this.config.get<number>('SMTP_PORT');
     const smtpUser = this.config.get<string>('SMTP_USER');
     const smtpPass = this.config.get<string>('SMTP_PASS');
-    this.fromEmail = this.config.get<string>('FROM_EMAIL') || 'noreply@ethiostudy.com';
+    this.fromEmail =
+      this.config.get<string>('FROM_EMAIL') || 'noreply@ethiostudy.com';
     this.appName = this.config.get<string>('APP_NAME') || 'EthioStudy';
 
     if (smtpHost && smtpUser && smtpPass) {
@@ -52,7 +53,9 @@ export class NotificationsService {
       });
       this.logger.log('Email transporter initialized');
     } else {
-      this.logger.warn('SMTP not configured. Email notifications will be disabled.');
+      this.logger.warn(
+        'SMTP not configured. Email notifications will be disabled.',
+      );
     }
   }
 
@@ -72,7 +75,9 @@ export class NotificationsService {
         },
       });
 
-      this.logger.log(`Notification created for user ${notificationData.userId}`);
+      this.logger.log(
+        `Notification created for user ${notificationData.userId}`,
+      );
 
       // Send email if requested and configured
       if (notificationData.sendEmail && this.transporter) {
@@ -87,14 +92,18 @@ export class NotificationsService {
   /**
    * Send email notification
    */
-  private async sendEmailNotification(notificationData: NotificationData): Promise<void> {
+  private async sendEmailNotification(
+    notificationData: NotificationData,
+  ): Promise<void> {
     try {
       const user = await this.prisma.user.findUnique({
         where: { id: notificationData.userId },
       });
 
       if (!user || !user.email) {
-        this.logger.warn(`User ${notificationData.userId} not found or has no email`);
+        this.logger.warn(
+          `User ${notificationData.userId} not found or has no email`,
+        );
         return;
       }
 
@@ -120,7 +129,7 @@ export class NotificationsService {
    */
   async getUserNotifications(userId: string, unreadOnly = false) {
     const where: any = { userId };
-    
+
     if (unreadOnly) {
       where.isRead = false;
     }
@@ -215,7 +224,11 @@ export class NotificationsService {
   /**
    * Welcome email on registration
    */
-  async sendWelcomeNotification(userId: string, userName: string, email: string): Promise<void> {
+  async sendWelcomeNotification(
+    userId: string,
+    userName: string,
+    email: string,
+  ): Promise<void> {
     await this.createNotification({
       userId,
       title: 'Welcome to EthioStudy!',
@@ -288,13 +301,15 @@ export class NotificationsService {
     status: 'APPROVED' | 'REJECTED',
     notes?: string,
   ): Promise<void> {
-    const title = status === 'APPROVED' 
-      ? 'Teacher Application Approved!' 
-      : 'Teacher Application Update';
-    
-    const message = status === 'APPROVED'
-      ? 'Congratulations! Your teacher application has been approved. You can now create and publish courses.'
-      : `Your teacher application has been ${status.toLowerCase()}.${notes ? ` Notes: ${notes}` : ''}`;
+    const title =
+      status === 'APPROVED'
+        ? 'Teacher Application Approved!'
+        : 'Teacher Application Update';
+
+    const message =
+      status === 'APPROVED'
+        ? 'Congratulations! Your teacher application has been approved. You can now create and publish courses.'
+        : `Your teacher application has been ${status.toLowerCase()}.${notes ? ` Notes: ${notes}` : ''}`;
 
     await this.createNotification({
       userId,
@@ -412,9 +427,78 @@ export class NotificationsService {
 
   // ==================== EMAIL TEMPLATES ====================
 
+  async sendVerificationEmail(
+    email: string,
+    userName: string,
+    token: string,
+  ): Promise<boolean> {
+    try {
+      const frontendUrl =
+        this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+      const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(
+        token,
+      )}`;
+
+      const title = 'Verify your email address';
+      const message = `Hi ${userName}, please verify your email address.`;
+
+      const html = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>${title}</title>
+        <style>
+          body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
+          .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+          .header { background: #3730A3; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .content { background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px; }
+          .button { display: inline-block; background: #3730A3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; font-weight: bold; }
+          .footer { text-align: center; margin-top: 30px; font-size: 12px; color: #6b7280; }
+        </style>
+      </head>
+      <body>
+        <div class="container">
+          <div class="header">
+            <h2>${this.appName} - ${title}</h2>
+          </div>
+          <div class="content">
+            <p>${message}</p>
+            <p>Click the button below to verify your email address. This link will expire in 24 hours.</p>
+            <a href="${verificationLink}" class="button" style="color: #ffffff; background-color: #3730A3; text-decoration: none; display: inline-block; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Verify Email</a>
+          </div>
+          <div class="footer">
+            <p>© ${new Date().getFullYear()} ${this.appName}. All rights reserved.</p>
+          </div>
+        </div>
+      </body>
+      </html>
+      `;
+
+      if (this.transporter) {
+        await this.transporter.sendMail({
+          from: `"${this.appName}" <${this.fromEmail}>`,
+          to: email,
+          subject: title,
+          html,
+          text: `${message}\n\nPlease verify your email by clicking on this link: ${verificationLink}`,
+        });
+        const maskedEmail = email.replace(/^(.)(.*)(?=@)/, '$1***');
+        this.logger.log(`Verification email sent to ${maskedEmail}`);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      this.logger.error('Failed to send verification email', error);
+      return false;
+    }
+  }
+
   private getEmailTemplate(notificationData: NotificationData): string {
     const { title, message, type } = notificationData;
-    const frontendUrl = this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const frontendUrl =
+      this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
 
     return `
       <!DOCTYPE html>
@@ -426,9 +510,9 @@ export class NotificationsService {
         <style>
           body { font-family: Arial, sans-serif; line-height: 1.6; color: #333; }
           .container { max-width: 600px; margin: 0 auto; padding: 20px; }
-          .header { background: #4F46E5; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
+          .header { background: #3730A3; color: white; padding: 20px; text-align: center; border-radius: 8px 8px 0 0; }
           .content { background: #f9fafb; padding: 30px; border-radius: 0 0 8px 8px; }
-          .button { display: inline-block; background: #4F46E5; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; }
+          .button { display: inline-block; background: #3730A3; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; margin-top: 20px; font-weight: bold; }
           .footer { text-align: center; margin-top: 30px; font-size: 12px; color: #6b7280; }
         </style>
       </head>
@@ -440,7 +524,7 @@ export class NotificationsService {
           <div class="content">
             <h2>${title}</h2>
             <p>${message}</p>
-            <a href="${frontendUrl}/dashboard" class="button">Go to Dashboard</a>
+            <a href="${frontendUrl}/dashboard" class="button" style="color: #ffffff; background-color: #3730A3; text-decoration: none; display: inline-block; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Go to Dashboard</a>
           </div>
           <div class="footer">
             <p>© ${new Date().getFullYear()} ${this.appName}. All rights reserved.</p>
