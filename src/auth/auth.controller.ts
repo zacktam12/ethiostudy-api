@@ -6,6 +6,8 @@ import {
   HttpStatus,
   Post,
   UseGuards,
+  Req,
+  Res,
 } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -35,8 +37,23 @@ export class AuthController {
     const result = await this.authService.signup(dto);
     return {
       ...result,
-      message: 'Registration successful',
+      message:
+        'Registration successful. Please check your email to verify your account.',
     };
+  }
+
+  @ApiOperation({ summary: 'Verify email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
+  }
+
+  @ApiOperation({ summary: 'Resend verification email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('resend-verification')
+  async resendVerificationEmail(@Body() dto: ResendVerificationEmailDto) {
+    return this.authService.resendVerificationEmail(dto);
   }
 
   @ApiOperation({ summary: 'Login user' })

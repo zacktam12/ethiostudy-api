@@ -1,22 +1,44 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  BadRequestException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
-import { SignupDto, SigninDto } from './dto/auth.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import {
+  SignupDto,
+  SigninDto,
+  VerifyEmailDto,
+  ResendVerificationEmailDto,
+} from './dto/auth.dto';
 import * as argon from 'argon2';
+import * as crypto from 'crypto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private prisma: PrismaService,
     private jwt: JwtService,
     private config: ConfigService,
+    private notificationsService: NotificationsService,
   ) {}
 
   async signup(dto: SignupDto) {
     // generate the password hash
     const hash = await argon.hash(dto.password);
+
+    // generate email verification token
+    const verificationToken = crypto.randomBytes(32).toString('hex');
+    const verificationExpires = new Date();
+    verificationExpires.setHours(verificationExpires.getHours() + 24);
 
     try {
       // save the new user in the db
@@ -27,13 +49,31 @@ export class AuthService {
           firstName: dto.firstName,
           lastName: dto.lastName,
           phoneNumber: dto.phoneNumber,
+          emailVerificationToken: verificationToken,
+          emailVerificationExpires: verificationExpires,
         },
       });
 
-      const tokens = await this.getTokens(user.id, user.email, user.role);
-      await this.updateRefreshToken(user.id, tokens.refresh_token);
+      // Send verification email
+      const emailSent = await this.notificationsService.sendVerificationEmail(
+        user.email,
+        user.firstName,
+        verificationToken,
+      );
 
-      return this.formatAuthResponse(user, tokens);
+      if (!emailSent) {
+        this.logger.error(
+          `Failed to send verification email to ${user.email} (${user.id})`,
+        );
+      }
+
+      const {
+        password,
+        emailVerificationToken,
+        emailVerificationExpires,
+        ...userResponse
+      } = user;
+      return userResponse;
     } catch (error) {
       if (
         error instanceof PrismaClientKnownRequestError &&
@@ -54,7 +94,8 @@ export class AuthService {
     });
 
     // if user does not exist throw exception
-    if (!user) throw new ForbiddenException('Credentials incorrect');
+    if (!user || !user.password)
+      throw new ForbiddenException('Credentials incorrect');
 
     // compare password
     const pwMatches = await argon.verify(user.password, dto.password);
@@ -121,6 +162,61 @@ export class AuthService {
     });
   }
 
+  async googleLogin(req) {
+    if (!req.user) {
+      throw new ForbiddenException('No user from google');
+    }
+
+    // Check if user exists
+    let user = await this.prisma.user.findUnique({
+      where: { googleId: req.user.googleId },
+    });
+
+    if (!user) {
+      user = await this.prisma.user.findUnique({
+        where: { email: req.user.email },
+      });
+    }
+
+    if (!user) {
+      // Create new user if they don't exist
+      user = await this.prisma.user.create({
+        data: {
+          email: req.user.email,
+          firstName: req.user.firstName || 'Google',
+          lastName: req.user.lastName || 'User',
+          googleId: req.user.googleId,
+          avatarUrl: req.user.picture,
+        },
+      });
+
+      // Send welcome notification
+      try {
+        await this.notificationsService.sendWelcomeNotification(
+          user.id,
+          user.firstName,
+          user.email,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send Google welcome notification to ${user.email} (${user.id}):`,
+          error,
+        );
+      }
+    } else if (!user.googleId) {
+      // Update existing user with googleId if missing
+      user = await this.prisma.user.update({
+        where: { email: user.email },
+        data: { googleId: req.user.googleId },
+      });
+    }
+
+    const tokens = await this.getTokens(user.id, user.email, user.role);
+    await this.updateRefreshToken(user.id, tokens.refresh_token);
+
+    return this.formatAuthResponse(user, tokens);
+  }
+
   async getTokens(
     userId: string,
     email: string,
@@ -149,6 +245,104 @@ export class AuthService {
     return {
       access_token: at,
       refresh_token: rt,
+    };
+  }
+
+  async verifyEmail(token: string) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        emailVerificationToken: token,
+      },
+    });
+
+    if (!user) throw new NotFoundException('Invalid verification token');
+
+    if (user.isEmailVerified)
+      throw new BadRequestException('Email is already verified');
+
+    if (
+      !user.emailVerificationExpires ||
+      user.emailVerificationExpires < new Date()
+    ) {
+      throw new BadRequestException('Verification token has expired');
+    }
+
+    const updatedUser = await this.prisma.user.update({
+      where: {
+        id: user.id,
+      },
+      data: {
+        isEmailVerified: true,
+        emailVerificationToken: null,
+        emailVerificationExpires: null,
+      },
+    });
+
+    // Send welcome notification
+    try {
+      await this.notificationsService.sendWelcomeNotification(
+        updatedUser.id,
+        updatedUser.firstName,
+        updatedUser.email,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to send welcome notification to ${updatedUser.email} (${updatedUser.id}):`,
+        error,
+      );
+    }
+
+    const tokens = await this.getTokens(
+      updatedUser.id,
+      updatedUser.email,
+      updatedUser.role,
+    );
+    await this.updateRefreshToken(updatedUser.id, tokens.refresh_token);
+
+    return this.formatAuthResponse(updatedUser, tokens);
+  }
+
+  async resendVerificationEmail(dto: ResendVerificationEmailDto) {
+    const user = await this.prisma.user.findUnique({
+      where: {
+        email: dto.email,
+      },
+    });
+
+    if (user && !user.isEmailVerified) {
+      const verificationToken = crypto.randomBytes(32).toString('hex');
+      const verificationExpires = new Date();
+      verificationExpires.setHours(verificationExpires.getHours() + 24);
+
+      await this.prisma.user.update({
+        where: {
+          id: user.id,
+        },
+        data: {
+          emailVerificationToken: verificationToken,
+          emailVerificationExpires: verificationExpires,
+        },
+      });
+
+      // Send verification email
+      try {
+        await this.notificationsService.sendVerificationEmail(
+          user.email,
+          user.firstName,
+          verificationToken,
+        );
+      } catch (error) {
+        this.logger.error(
+          `Failed to send verification email to ${user.email} (${user.id}):`,
+          error,
+        );
+      }
+    }
+
+    return {
+      success: true,
+      message:
+        'If an account with that email exists, a verification email has been sent.',
     };
   }
 

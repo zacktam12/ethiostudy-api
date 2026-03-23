@@ -10,12 +10,11 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
-  // Enable CORS for frontend access
+  // Enable CORS
   app.enableCors({
-    origin: ['http://localhost:3001', 'http://127.0.0.1:3001'],
-    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
+    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
-    allowedHeaders: 'Content-Type, Accept, Authorization',
   });
 
   // Swagger Documentation Setup
@@ -37,6 +36,6 @@ async function bootstrap() {
   );
 
   app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(process.env.PORT ?? 3002);
 }
 bootstrap();

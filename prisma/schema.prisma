@@ -59,6 +59,13 @@ enum QuizAttemptStatus {
   COMPLETED
 }
 
+enum PayoutStatus {
+  PENDING
+  APPROVED
+  PAID
+  REJECTED
+}
+
 // ========== MODELS ==========
 
 // Identity & Access Management
@@ -79,31 +86,44 @@ model User {
   updatedAt          DateTime @updatedAt
 
   // Relations
-  teacherProfile TeacherProfile?
-  enrollments    Enrollment[]
-  quizAttempts   QuizAttempt[]
-  ratings        Rating[]
-  notifications  Notification[]
+  teacherProfile  TeacherProfile?
+  enrollments     Enrollment[]
+  quizAttempts    QuizAttempt[]
+  ratings         Rating[]
+  notifications   Notification[]
+  notes           LessonNote[]
+  lessonQuestions LessonQuestion[]
+  lessonAnswers   LessonAnswer[]
+  wishlist        Course[]         @relation("UserWishlist")
 
   @@map("users")
 }
 
 model TeacherProfile {
-  id            String             @id @default(cuid())
-  userId        String             @unique
-  headline      String?
-  bio           String?
-  expertise     String[]
-  totalEarnings Float              @default(0)
-  status        VerificationStatus @default(PENDING)
-  createdAt     DateTime           @default(now())
-  updatedAt     DateTime           @updatedAt
+  id               String             @id @default(cuid())
+  userId           String             @unique
+  headline         String?
+  bio              String?
+  expertise        String[]
+  socialLinks      Json? // Flexible JSON object for social links (e.g. { "twitter": "...", "github": "..." })
+  totalEarnings    Float              @default(0)
+  availableBalance Float              @default(0) // Amount available for withdrawal
+  status           VerificationStatus @default(PENDING)
+
+  // Saved Bank Details for convenience
+  savedBankName      String?
+  savedAccountName   String?
+  savedAccountNumber String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   // Relations
   user          User                  @relation(fields: [userId], references: [id])
   verifications TeacherVerification[]
   courses       Course[]
   payments      Payment[]
+  payouts       PayoutRequest[]
 
   @@map("teacher_profiles")
 }
@@ -170,11 +190,12 @@ model Course {
   updatedAt        DateTime     @updatedAt
 
   // Relations
-  teacher     TeacherProfile @relation(fields: [teacherId], references: [id])
-  category    Category       @relation(fields: [categoryId], references: [id])
-  sections    Section[]
-  enrollments Enrollment[]
-  ratings     Rating[]
+  teacher       TeacherProfile @relation(fields: [teacherId], references: [id])
+  category      Category       @relation(fields: [categoryId], references: [id])
+  sections      Section[]
+  enrollments   Enrollment[]
+  ratings       Rating[]
+  wishlistUsers User[]         @relation("UserWishlist")
 
   // Indexes for performance optimization
   @@index([teacherId])
@@ -221,6 +242,8 @@ model Lesson {
   section          Section          @relation(fields: [sectionId], references: [id])
   resources        LessonResource[]
   lessonProgresses LessonProgress[]
+  notes            LessonNote[]
+  questions        LessonQuestion[]
 
   @@map("lessons")
 }
@@ -437,4 +460,82 @@ model Certificate {
   enrollment Enrollment @relation(fields: [enrollmentId], references: [id])
 
   @@map("certificates")
+}
+
+model LessonNote {
+  id        String   @id @default(cuid())
+  content   String
+  timestamp Int // video timestamp in seconds
+  lessonId  String
+  studentId String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  lesson  Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  student User   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([lessonId])
+  @@index([studentId])
+  @@map("lesson_notes")
+}
+
+model LessonQuestion {
+  id        String         @id @default(cuid())
+  title     String
+  content   String
+  lessonId  String
+  sectionId String?
+  courseId  String?
+  authorId  String
+  upvotes   Int            @default(0)
+  answers   LessonAnswer[]
+  voters    String[]       @default([]) // store userIds who upvoted
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  author User   @relation(fields: [authorId], references: [id])
+  lesson Lesson @relation(fields: [lessonId], references: [id])
+
+  @@map("lesson_questions")
+}
+
+model LessonAnswer {
+  id             String         @id @default(cuid())
+  content        String
+  upvotes        Int            @default(0)
+  questionId     String
+  authorId       String
+  parentAnswerId String? // optional, for nested replies
+  replies        LessonAnswer[] @relation("AnswerReplies")
+  parentAnswer   LessonAnswer?  @relation("AnswerReplies", fields: [parentAnswerId], references: [id])
+  voters         String[]       @default([]) // store userIds who upvoted
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  question LessonQuestion @relation(fields: [questionId], references: [id])
+  author   User           @relation(fields: [authorId], references: [id])
+
+  @@map("lesson_answers")
+}
+
+model PayoutRequest {
+  id        String       @id @default(cuid())
+  teacherId String
+  amount    Float
+  status    PayoutStatus @default(PENDING)
+
+  // Snapshot of where to send the money at the time of request
+  bankName      String
+  accountName   String
+  accountNumber String
+
+  adminNotes     String? // e.g. "Rejected due to incorrect account number"
+  transactionRef String? // Bank/Chapa transfer reference after payment
+  requestedAt    DateTime  @default(now())
+  processedAt    DateTime?
+
+  // Relations
+  teacher TeacherProfile @relation(fields: [teacherId], references: [id])
+
+  @@map("payout_requests")
 }
