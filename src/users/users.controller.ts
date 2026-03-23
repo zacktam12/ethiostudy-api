@@ -5,6 +5,10 @@ import {
   Get,
   Patch,
   Put,
+  Post,
+  Delete,
+  Param,
+  ForbiddenException,
   UploadedFile,
   UseGuards,
   UseInterceptors,
@@ -19,6 +23,8 @@ import { UpdateProfileDto } from './dto/update-users-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
 
+@ApiTags('Users')
+@ApiBearerAuth()
 @UseGuards(JwtGuard)
 @ApiTags('Users')
 @Controller('users')

@@ -6,10 +6,25 @@ import {
   HttpStatus,
   Post,
   UseGuards,
+  Req,
+  Res,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
+import { Response } from 'express';
+import { AuthGuard } from '@nestjs/passport';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+  ApiExcludeEndpoint,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { SigninDto, SignupDto } from './dto/auth.dto';
+import {
+  SigninDto,
+  SignupDto,
+  VerifyEmailDto,
+  ResendVerificationEmailDto,
+} from './dto/auth.dto';
 import { JwtGuard } from './guards/jwt-auth.guard';
 import { RefreshTokenGuard } from './guards/refresh-token.guard';
 import { GetUser } from './decorators/get-user.decorators';
@@ -30,8 +45,23 @@ export class AuthController {
     const result = await this.authService.signup(dto);
     return {
       ...result,
-      message: 'Registration successful',
+      message:
+        'Registration successful. Please check your email to verify your account.',
     };
+  }
+
+  @ApiOperation({ summary: 'Verify email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('verify-email')
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    return this.authService.verifyEmail(dto.token);
+  }
+
+  @ApiOperation({ summary: 'Resend verification email' })
+  @HttpCode(HttpStatus.OK)
+  @Post('resend-verification')
+  async resendVerificationEmail(@Body() dto: ResendVerificationEmailDto) {
+    return this.authService.resendVerificationEmail(dto);
   }
 
   @ApiOperation({ summary: 'Login user' })
@@ -76,5 +106,27 @@ export class AuthController {
       message: 'This is a protected admin resource',
       user: user,
     };
+  }
+
+  @Get('google')
+  @UseGuards(AuthGuard('google'))
+  @ApiExcludeEndpoint()
+  async googleAuth(@Req() req) {
+    // Guards redirects
+  }
+
+  @Get('google/callback')
+  @UseGuards(AuthGuard('google'))
+  @ApiExcludeEndpoint()
+  async googleAuthRedirect(@Req() req, @Res() res: Response) {
+    const result = await this.authService.googleLogin(req);
+
+    const accessToken = result.data.tokens.accessToken;
+    const refreshToken = result.data.tokens.refreshToken;
+
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    return res.redirect(
+      `${frontendUrl}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
+    );
   }
 }

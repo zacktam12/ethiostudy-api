@@ -26,8 +26,9 @@ import { RatingsModule } from './ratings/ratings.module';
 import { AdminModule } from './admin/admin.module';
 import { SearchModule } from './search/search.module';
 import { NotificationsModule } from './notifications/notifications.module';
-
-
+import { LessonNotesModule } from './lesson-notes/lesson-notes.module';
+import { QnaModule } from './qna/qna.module';
+import { PayoutsModule } from './payouts/payouts.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -61,7 +62,9 @@ import { NotificationsModule } from './notifications/notifications.module';
     AdminModule,
     SearchModule,
     NotificationsModule,
-
+    LessonNotesModule,
+    QnaModule,
+    PayoutsModule,
   ],
   providers: [
     {
