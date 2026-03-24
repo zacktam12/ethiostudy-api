@@ -51,6 +51,7 @@ async function main() {
   await prisma.category.deleteMany();
   await prisma.teacherVerification.deleteMany();
   await prisma.teacherProfile.deleteMany();
+  await prisma.passwordResetToken.deleteMany();
   await prisma.user.deleteMany();
 
   // Hash passwords with Argon2
