@@ -170,10 +170,20 @@ export class PaymentsService {
       };
     } catch (error: any) {
       // If Chapa fails (e.g. invalid URL, network error), delete the pending records
-      await this.prisma.payment.delete({ where: { id: payment.id } });
-      await this.prisma.enrollment.delete({
-        where: { id: payment.enrollmentId },
-      });
+      // We do this inside a transaction to ensure both are deleted even if something else fails
+      try {
+        await this.prisma.$transaction([
+          this.prisma.payment.delete({ where: { id: payment.id } }),
+          this.prisma.enrollment.delete({
+            where: { id: payment.enrollmentId },
+          }),
+        ]);
+      } catch (rollbackError) {
+        this.logger.error(
+          'Failed to rollback pending payment records',
+          rollbackError,
+        );
+      }
 
       this.logger.error(
         'Chapa initialization failed, rolled back pending payment',
@@ -181,8 +191,7 @@ export class PaymentsService {
       );
 
       throw new BadRequestException(
-        error?.message ||
-          'Payment provider initialization failed. Please try again.',
+        'Payment provider initialization failed. Please try again.',
       );
     }
   }
