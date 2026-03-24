@@ -13,7 +13,12 @@ import {
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiResponse } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiBearerAuth,
+  ApiResponse,
+} from '@nestjs/swagger';
 import { UsersService } from './users.service';
 import 'multer';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
@@ -22,6 +27,7 @@ import { User } from '../../generated/prisma/client';
 import { UpdateProfileDto } from './dto/update-users-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { AddToWishlistDto } from './dto/add-to-wishlist.dto';
 
 @ApiTags('Users')
 @ApiBearerAuth()
@@ -62,6 +68,44 @@ export class UsersController {
     return this.usersService.updateProfile(userId, body, file);
   }
 
+  @Post(':userId/wishlist')
+  @ApiOperation({ summary: 'Add a course to user wishlist' })
+  async addToWishlist(
+    @GetUser('id') currentUserId: string,
+    @Param('userId') paramUserId: string,
+    @Body() dto: AddToWishlistDto,
+  ) {
+    if (currentUserId !== paramUserId) {
+      throw new ForbiddenException('You can only modify your own wishlist');
+    }
+    return this.usersService.addToWishlist(paramUserId, dto.courseId);
+  }
+
+  @Delete(':userId/wishlist/:courseId')
+  @ApiOperation({ summary: 'Remove a course from user wishlist' })
+  async removeFromWishlist(
+    @GetUser('id') currentUserId: string,
+    @Param('userId') paramUserId: string,
+    @Param('courseId') courseId: string,
+  ) {
+    if (currentUserId !== paramUserId) {
+      throw new ForbiddenException('You can only modify your own wishlist');
+    }
+    return this.usersService.removeFromWishlist(paramUserId, courseId);
+  }
+
+  @Get(':userId/wishlist')
+  @ApiOperation({ summary: 'Get user wishlist' })
+  async getWishlist(
+    @GetUser('id') currentUserId: string,
+    @Param('userId') paramUserId: string,
+  ) {
+    if (currentUserId !== paramUserId) {
+      throw new ForbiddenException('You can only view your own wishlist');
+    }
+    return this.usersService.getWishlist(paramUserId);
+  }
+
   @Patch('change-password')
   @ApiOperation({ summary: 'Change user password' })
   @ApiBearerAuth()
@@ -81,7 +125,10 @@ export class UsersController {
     schema: {
       type: 'object',
       properties: {
-        error: { type: 'string', example: 'New password and confirm password do not match.' },
+        error: {
+          type: 'string',
+          example: 'New password and confirm password do not match.',
+        },
       },
     },
   })

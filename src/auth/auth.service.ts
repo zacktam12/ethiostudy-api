@@ -104,6 +104,9 @@ export class AuthService {
     // if password incorrect throw exception
     if (!pwMatches) throw new ForbiddenException('Credentials incorrect');
 
+    if (!user.isEmailVerified)
+      throw new ForbiddenException('Email not verified');
+
     // Check if 2FA is enabled
     if (user.isTwoFactorEnabled) {
       return {
@@ -383,7 +386,9 @@ export class AuthService {
 
     // Don't reveal if email exists or not (security)
     if (!user) {
-      this.logger.warn(`Password reset requested for non-existent email: ${email}`);
+      this.logger.warn(
+        `Password reset requested for non-existent email: ${email}`,
+      );
       return {
         message: 'Password reset link has been sent via email.',
       };

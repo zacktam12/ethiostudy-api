@@ -129,8 +129,14 @@ export class PaymentsService {
     // 5. Initialize Chapa Payment
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
-    const frontendUrl =
+    // For development, Chapa might reject 'http://localhost:3000' as a valid URL.
+    // We fallback to `baseUrl` (ngrok) for return_url if frontend URL is localhost.
+    let frontendUrl =
       this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+
+    if (frontendUrl.includes('localhost')) {
+      frontendUrl = baseUrl;
+    }
 
     const initializeOptions: InitializeOptions = {
       first_name: user.firstName,
@@ -149,18 +155,45 @@ export class PaymentsService {
       },
     };
 
-    const response = await this.chapaService.initialize(initializeOptions);
+    try {
+      const response = await this.chapaService.initialize(initializeOptions);
 
-    return {
-      success: true,
-      message: 'Payment initialized',
-      data: {
-        paymentUrl: response.data.checkout_url,
-        transactionId: tx_ref,
-        amount: Number(payment.amount),
-        currency: 'ETB',
-      },
-    };
+      return {
+        success: true,
+        message: 'Payment initialized',
+        data: {
+          paymentUrl: response.data.checkout_url,
+          transactionId: tx_ref,
+          amount: Number(payment.amount),
+          currency: 'ETB',
+        },
+      };
+    } catch (error: any) {
+      // If Chapa fails (e.g. invalid URL, network error), delete the pending records
+      // We do this inside a transaction to ensure both are deleted even if something else fails
+      try {
+        await this.prisma.$transaction([
+          this.prisma.payment.delete({ where: { id: payment.id } }),
+          this.prisma.enrollment.delete({
+            where: { id: payment.enrollmentId },
+          }),
+        ]);
+      } catch (rollbackError) {
+        this.logger.error(
+          'Failed to rollback pending payment records',
+          rollbackError,
+        );
+      }
+
+      this.logger.error(
+        'Chapa initialization failed, rolled back pending payment',
+        error,
+      );
+
+      throw new BadRequestException(
+        'Payment provider initialization failed. Please try again.',
+      );
+    }
   }
 
   async verifyPayment(tx_ref: string) {

@@ -20,8 +20,12 @@ export class AiService {
     if (!apiKey) {
       console.warn('GEMINI_API_KEY is not set in environment variables');
     }
+    const groqKey = process.env.GROQ_API_KEY;
+    if (!groqKey) {
+      console.warn('GROQ_API_KEY is not set in environment variables');
+    }
     this.genAI = new GoogleGenerativeAI(apiKey || '');
-    this.groq = new Groq({ apiKey: process.env.GROQ_API_KEY || '' });
+    this.groq = new Groq({ apiKey: groqKey || '' });
   }
 
   async generateQuiz(
@@ -137,7 +141,15 @@ Strict System Rules to Prevent Hallucination:
             messages: formattedHistory,
             model: 'llama-3.1-8b-instant',
           });
-          return chatCompletion.choices[0]?.message?.content || '';
+          const content = chatCompletion?.choices?.[0]?.message?.content;
+          if (!content) {
+            console.warn(
+              'Malformed API response from Groq:',
+              JSON.stringify(chatCompletion),
+            );
+            throw new Error('Received malformed response from AI provider');
+          }
+          return content;
         } catch (error: any) {
           // If we hit the rate limit (429), throw it back to pRetry to handle the backoff mechanism
           if (
