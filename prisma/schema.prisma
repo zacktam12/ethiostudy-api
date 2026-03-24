@@ -70,10 +70,11 @@ enum PayoutStatus {
 
 // Identity & Access Management
 model User {
-  id                       String    @id @default(cuid())
-  email                    String    @unique
-  password                 String?
-  googleId                 String?   @unique
+  id       String  @id @default(cuid())
+  email    String  @unique
+  password String?
+  googleId String? @unique
+
   firstName                String
   lastName                 String
   role                     UserRole  @default(STUDENT)
@@ -85,6 +86,8 @@ model User {
   isEmailVerified          Boolean   @default(false)
   emailVerificationToken   String?   @unique
   emailVerificationExpires DateTime?
+  isTwoFactorEnabled       Boolean   @default(false)
+  twoFactorSecret          String?
   createdAt                DateTime  @default(now())
   updatedAt                DateTime  @updatedAt
 
