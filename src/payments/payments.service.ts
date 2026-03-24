@@ -149,18 +149,36 @@ export class PaymentsService {
       },
     };
 
-    const response = await this.chapaService.initialize(initializeOptions);
+    try {
+      const response = await this.chapaService.initialize(initializeOptions);
 
-    return {
-      success: true,
-      message: 'Payment initialized',
-      data: {
-        paymentUrl: response.data.checkout_url,
-        transactionId: tx_ref,
-        amount: Number(payment.amount),
-        currency: 'ETB',
-      },
-    };
+      return {
+        success: true,
+        message: 'Payment initialized',
+        data: {
+          paymentUrl: response.data.checkout_url,
+          transactionId: tx_ref,
+          amount: Number(payment.amount),
+          currency: 'ETB',
+        },
+      };
+    } catch (error: any) {
+      // If Chapa fails (e.g. invalid URL, network error), delete the pending records
+      await this.prisma.payment.delete({ where: { id: payment.id } });
+      await this.prisma.enrollment.delete({
+        where: { id: payment.enrollmentId },
+      });
+
+      this.logger.error(
+        'Chapa initialization failed, rolled back pending payment',
+        error,
+      );
+
+      throw new BadRequestException(
+        error?.message ||
+          'Payment provider initialization failed. Please try again.',
+      );
+    }
   }
 
   async verifyPayment(tx_ref: string) {
