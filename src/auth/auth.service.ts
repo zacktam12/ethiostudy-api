@@ -4,7 +4,6 @@ import {
   Logger,
   NotFoundException,
   BadRequestException,
-  InternalServerErrorException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
@@ -16,9 +15,11 @@ import {
   VerifyEmailDto,
   ResendVerificationEmailDto,
 } from './dto/auth.dto';
+import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
 import * as argon from 'argon2';
 import * as crypto from 'crypto';
 import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
+import { randomBytes } from 'crypto';
 
 @Injectable()
 export class AuthService {
@@ -105,6 +106,16 @@ export class AuthService {
 
     if (!user.isEmailVerified)
       throw new ForbiddenException('Email not verified');
+
+    // Check if 2FA is enabled
+    if (user.isTwoFactorEnabled) {
+      return {
+        success: true,
+        message: '2FA code required.',
+        requires2FA: true,
+        userId: user.id,
+      };
+    }
 
     const tokens = await this.getTokens(user.id, user.email, user.role);
     await this.updateRefreshToken(user.id, tokens.refresh_token);
@@ -361,5 +372,160 @@ export class AuthService {
         },
       },
     };
+  }
+
+  // ==================== PASSWORD RESET ====================
+
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const { email } = dto;
+
+    // Find user by email
+    const user = await this.prisma.user.findUnique({
+      where: { email },
+    });
+
+    // Don't reveal if email exists or not (security)
+    if (!user) {
+      this.logger.warn(
+        `Password reset requested for non-existent email: ${email}`,
+      );
+      return {
+        message: 'Password reset link has been sent via email.',
+      };
+    }
+
+    // Generate secure token
+    const token = randomBytes(32).toString('hex');
+
+    // Set expiration to 1 hour from now
+    const expiresAt = new Date();
+    expiresAt.setHours(expiresAt.getHours() + 1);
+
+    // Delete any existing tokens for this user
+    await this.prisma.passwordResetToken.deleteMany({
+      where: { userId: user.id },
+    });
+
+    // Save the new token
+    await this.prisma.passwordResetToken.create({
+      data: {
+        userId: user.id,
+        token,
+        expiresAt,
+      },
+    });
+
+    // Send password reset email
+    await this.notificationsService.sendPasswordResetEmail(
+      user.email,
+      user.firstName,
+      token,
+    );
+
+    this.logger.log(`Password reset token generated for user: ${user.id}`);
+
+    return {
+      message: 'Password reset link has been sent via email.',
+    };
+  }
+
+  async verifyResetToken(token: string) {
+    const resetToken = await this.prisma.passwordResetToken.findUnique({
+      where: { token },
+      include: { user: true },
+    });
+
+    if (!resetToken) {
+      return {
+        tokenValid: false,
+        message: 'Token is invalid or expired.',
+      };
+    }
+
+    // Check if token has been used
+    if (resetToken.usedAt) {
+      return {
+        tokenValid: false,
+        message: 'Token has already been used.',
+      };
+    }
+
+    // Check if token has expired
+    if (resetToken.expiresAt < new Date()) {
+      return {
+        tokenValid: false,
+        message: 'Token is invalid or expired.',
+      };
+    }
+
+    return {
+      tokenValid: true,
+      userId: resetToken.userId,
+    };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const { token, newPassword, confirmPassword } = dto;
+
+    // Check if passwords match
+    if (newPassword !== confirmPassword) {
+      throw new BadRequestException(
+        'New password and confirm password do not match.',
+      );
+    }
+
+    // Validate password strength
+    if (!this.validatePasswordStrength(newPassword)) {
+      throw new BadRequestException(
+        'New password must be at least 6 characters and include an uppercase letter, a number, and a special character.',
+      );
+    }
+
+    // Verify token
+    const resetToken = await this.prisma.passwordResetToken.findUnique({
+      where: { token },
+      include: { user: true },
+    });
+
+    if (!resetToken || resetToken.usedAt || resetToken.expiresAt < new Date()) {
+      throw new BadRequestException('Token is invalid or expired.');
+    }
+
+    // Hash the new password
+    const hashedPassword = await argon.hash(newPassword);
+
+    // Update password and mark token as used in a transaction
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id: resetToken.userId },
+        data: { password: hashedPassword },
+      }),
+      this.prisma.passwordResetToken.update({
+        where: { id: resetToken.id },
+        data: { usedAt: new Date() },
+      }),
+    ]);
+
+    this.logger.log(`Password reset successful for user: ${resetToken.userId}`);
+
+    return {
+      message: 'Password successfully reset.',
+    };
+  }
+
+  private validatePasswordStrength(password: string): boolean {
+    const minLength = 6;
+    const hasUppercase = /[A-Z]/.test(password);
+    const hasLowercase = /[a-z]/.test(password);
+    const hasNumber = /\d/.test(password);
+    const hasSpecialChar = /[@$!%*?&]/.test(password);
+
+    return (
+      password.length >= minLength &&
+      hasUppercase &&
+      hasLowercase &&
+      hasNumber &&
+      hasSpecialChar
+    );
   }
 }
