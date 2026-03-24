@@ -7,30 +7,50 @@ import {
   Get,
   Res,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
-import { FileService, FileType } from './file.service';
-import { multerOptions } from './multer/multer.option';
-import path from 'path';
-// import { multerOptions } from './multer.options';
+import { FileService } from './file.service';
+import { getMulterOptions, FileType } from './multer.config';
+import * as path from 'path';
 import * as fs from 'fs';
-
 
 @Controller('files')
 export class FileController {
   constructor(private readonly fileService: FileService) {}
 
-  @Post('upload/:type')
-  @UseInterceptors(FileInterceptor('file', multerOptions))
-  uploadFile(
-    @Param('type') type: FileType,
-    @UploadedFile() file: Express.Multer.File,
-  ) {
-    if (!Object.values(FileType).includes(type)) {
-      throw new NotFoundException('Invalid file type');
+  @Post('upload/images')
+  @UseInterceptors(FileInterceptor('file', getMulterOptions(FileType.IMAGE)))
+  uploadImage(@UploadedFile() file: Express.Multer.File) {
+    return this.handleUpload(file, FileType.IMAGE);
+  }
+
+  @Post('upload/videos')
+  @UseInterceptors(FileInterceptor('file', getMulterOptions(FileType.VIDEO)))
+  uploadVideo(@UploadedFile() file: Express.Multer.File) {
+    return this.handleUpload(file, FileType.VIDEO);
+  }
+
+  @Post('upload/documents')
+  @UseInterceptors(FileInterceptor('file', getMulterOptions(FileType.DOCUMENT)))
+  uploadDocument(@UploadedFile() file: Express.Multer.File) {
+    return this.handleUpload(file, FileType.DOCUMENT);
+  }
+
+  @Post('upload/avatars')
+  @UseInterceptors(FileInterceptor('file', getMulterOptions(FileType.AVATAR)))
+  uploadAvatar(@UploadedFile() file: Express.Multer.File) {
+    return this.handleUpload(file, FileType.AVATAR);
+  }
+
+  private handleUpload(file: Express.Multer.File, type: FileType) {
+    if (!file) {
+      throw new BadRequestException(
+        'No file uploaded or file rejected by filter (Check file size and type)',
+      );
     }
-    const url = this.fileService.saveFile(file, type);
+    const url = this.fileService.getFileUrl(file.filename, type);
     return { success: true, fileUrl: url };
   }
 

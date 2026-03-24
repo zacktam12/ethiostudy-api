@@ -33,6 +33,7 @@ import { JwtGuard } from '../auth/guards/jwt-auth.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { User, UserRole } from '../../generated/prisma/client';
+import { getMulterOptions, FileType } from '../file/multer.config';
 
 @ApiTags('Teachers')
 @Controller('teachers')
@@ -70,20 +71,13 @@ export class TeachersController {
       },
     },
   })
-  @UseInterceptors(FileInterceptor('document'))
+  @UseInterceptors(
+    FileInterceptor('document', getMulterOptions(FileType.VERIFICATION)),
+  )
   async apply(
     @GetUser() user: User,
     @Body() dto: CreateTeacherApplicationDto,
-    @UploadedFile(
-      new ParseFilePipe({
-        validators: [
-          new MaxFileSizeValidator({ maxSize: 5 * 1024 * 1024 }), // 5MB
-          // Validates file type using a regex for pdf, jpg, jpeg, png
-          new FileTypeValidator({ fileType: /\.(pdf|jpg|jpeg|png)$/ }),
-        ],
-      }),
-    )
-    document: Express.Multer.File,
+    @UploadedFile() document: Express.Multer.File,
   ) {
     return this.teachersService.applyForTeacher(user, dto, document);
   }

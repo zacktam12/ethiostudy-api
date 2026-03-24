@@ -1,71 +1,39 @@
-import { Injectable, BadRequestException } from '@nestjs/common';
-import * as fs from 'fs';
+import { Injectable } from '@nestjs/common';
+import * as fs from 'fs/promises';
+import { existsSync } from 'fs';
 import * as path from 'path';
-import { randomUUID } from 'crypto';
-
-export enum FileType {
-  IMAGE = 'images',
-  VIDEO = 'videos',
-  DOCUMENT = 'documents',
-}
 
 @Injectable()
 export class FileService {
-  private readonly baseUploadPath = path.join(process.cwd(), 'uploads');
-
-  constructor() {
-    // Ensure base directories exist
-    Object.values(FileType).forEach((type) => {
-      const dir = path.join(this.baseUploadPath, type);
-      if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    });
-  }
-
-  saveFile(file: Express.Multer.File, type: FileType): string {
-    this.validateFile(file, type);
-
-    const ext = path.extname(file.originalname);
-    const fileName = `${randomUUID()}${ext}`;
-    const filePath = path.join(this.baseUploadPath, type, fileName);
-
-    fs.writeFileSync(filePath, file.buffer);
-
-    // Return relative path for storage in DB
+  /**
+   * Generates the public accessible URL path.
+   * Ex: /uploads/videos/1234-5678.mp4
+   */
+  getFileUrl(fileName: string, type: string): string | null {
+    if (!fileName) return null;
     return `/uploads/${type}/${fileName}`;
   }
 
-  deleteFile(fileUrl: string) {
-    const relativePath = fileUrl.replace('/uploads/', '');
-    const fullPath = path.join(this.baseUploadPath, relativePath);
+  /**
+   * Safely deletes a file from the server asynchronously to avoid blocking the event loop.
+   * @param fileUrl The relative URL stored in the DB (e.g., /uploads/videos/123.mp4)
+   */
+  async deleteFile(fileUrl: string): Promise<void> {
+    if (!fileUrl) return;
 
-    if (fs.existsSync(fullPath)) {
-      try {
-        fs.unlinkSync(fullPath);
-      } catch (e) {
-        console.error(`Failed to delete file: ${fullPath}`, e);
+    // Clean up path: e.g., /uploads/videos/file.mp4 -> uploads/videos/file.mp4
+    const relativePath = fileUrl.startsWith('/')
+      ? fileUrl.substring(1)
+      : fileUrl;
+    const fullPath = path.join(process.cwd(), relativePath);
+
+    try {
+      if (existsSync(fullPath)) {
+        await fs.unlink(fullPath);
       }
-    }
-  }
-
-  private validateFile(file: Express.Multer.File, type: FileType) {
-    const allowedMimeTypes = {
-      [FileType.IMAGE]: ['image/jpeg', 'image/png'],
-      [FileType.VIDEO]: ['video/mp4'],
-      [FileType.DOCUMENT]: ['application/pdf'],
-    };
-
-    const maxSize = {
-      [FileType.IMAGE]: 5 * 1024 * 1024, // 5MB
-      [FileType.VIDEO]: 100 * 1024 * 1024, // 100MB
-      [FileType.DOCUMENT]: 5 * 1024 * 1024, // 5MB
-    };
-
-    if (!allowedMimeTypes[type].includes(file.mimetype)) {
-      throw new BadRequestException(`Invalid ${type} file type`);
-    }
-
-    if (file.size > maxSize[type]) {
-      throw new BadRequestException(`${type} file is too large`);
+    } catch (e) {
+      console.error(`[FileService] Failed to delete file at ${fullPath}`, e);
+      // We log but don't throw, to prevent breaking the main transaction
     }
   }
 }

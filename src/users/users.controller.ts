@@ -27,6 +27,7 @@ import { User } from '../../generated/prisma/client';
 import { UpdateProfileDto } from './dto/update-users-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { getMulterOptions, FileType } from '../file/multer.config';
 import { AddToWishlistDto } from './dto/add-to-wishlist.dto';
 
 @ApiTags('Users')
@@ -45,20 +46,7 @@ export class UsersController {
   @UseGuards(JwtGuard)
   @Put('me')
   @UseInterceptors(
-    FileInterceptor('profileImage', {
-      fileFilter: (req, file, cb) => {
-        if (!file.mimetype.match(/\/(jpg|jpeg|png)$/)) {
-          return cb(
-            new BadRequestException('Only JPG and PNG images are allowed'),
-            false,
-          );
-        }
-        cb(null, true);
-      },
-      limits: {
-        fileSize: 5 * 1024 * 1024,
-      },
-    }),
+    FileInterceptor('profileImage', getMulterOptions(FileType.AVATAR)),
   )
   async updateProfile(
     @GetUser('id') userId: string,

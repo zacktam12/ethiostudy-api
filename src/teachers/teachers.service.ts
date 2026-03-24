@@ -78,7 +78,7 @@ export class TeachersService {
           'https://i.pravatar.cc/150?u=' + teacherProfile.userId,
         bio: teacherProfile.bio || '',
         stats: {
-          totalReviews, 
+          totalReviews,
           totalStudents,
           activeCourses,
           averageRating,
@@ -248,20 +248,10 @@ export class TeachersService {
   }
 
   private async saveFileLocally(file: Express.Multer.File): Promise<string> {
-    const uploadDir = path.join(process.cwd(), 'uploads', 'verifications');
-
-    // Ensure directory exists
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
+    if (!file) {
+      throw new BadRequestException('Verification document is required');
     }
-
-    const filename = `${Date.now()}-${file.originalname.replace(/\s+/g, '-')}`;
-    const filePath = path.join(uploadDir, filename);
-
-    // Write file to disk
-    fs.writeFileSync(filePath, file.buffer);
-
-    // Return the path relative to the project root (or how it should be accessed via static assets)
-    return `/uploads/verifications/${filename}`;
+    // File validation and saving to disk happens automatically via Multer config in the controller
+    return `/uploads/verifications/${file.filename}`;
   }
 }
