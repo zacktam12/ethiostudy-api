@@ -143,7 +143,10 @@ Strict System Rules to Prevent Hallucination:
           });
           const content = chatCompletion?.choices?.[0]?.message?.content;
           if (!content) {
-            console.warn('Malformed API response from Groq:', JSON.stringify(chatCompletion));
+            console.warn(
+              'Malformed API response from Groq:',
+              JSON.stringify(chatCompletion),
+            );
             throw new Error('Received malformed response from AI provider');
           }
           return content;
