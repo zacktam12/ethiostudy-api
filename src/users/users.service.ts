@@ -255,6 +255,12 @@ export class UsersService {
       throw new NotFoundException('User not found');
     }
 
+    if (!user.password) {
+      throw new BadRequestException(
+        'User does not have a password set (e.g., registered via OAuth).',
+      );
+    }
+
     // Verify current password
     const passwordMatches = await argon.verify(user.password, currentPassword);
 
