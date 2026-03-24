@@ -343,63 +343,35 @@ export class LessonsService {
   // VIDEO HELPERS
   // =============================
   private uploadVideo(file: Express.Multer.File) {
-    if (!ALLOWED_VIDEO_TYPES.includes(file.mimetype)) {
-      throw new BadRequestException('Invalid video type');
+    if (!file) {
+      throw new BadRequestException('No file provided');
     }
-
-    if (file.size > MAX_VIDEO_SIZE) {
-      throw new BadRequestException('Video too large');
-    }
-
-    const uploadDir = path.join(process.cwd(), 'uploads', 'lessons');
-
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-
-    const ext = path.extname(file.originalname);
-    const fileName = `${randomUUID()}${ext}`;
-    const filePath = path.join(uploadDir, fileName);
-
-    fs.writeFileSync(filePath, file.buffer);
-
-    return `/uploads/lessons/${fileName}`;
+    return `/uploads/videos/${file.filename}`;
   }
 
   private deleteFile(fileUrl: string) {
-    const filePath = path.join(
-      process.cwd(),
-      fileUrl.replace('/uploads/', 'uploads/'),
-    );
+    if (!fileUrl) return;
+    const relativePath = fileUrl.startsWith('/')
+      ? fileUrl.substring(1)
+      : fileUrl;
+    const fullPath = path.join(process.cwd(), relativePath);
 
-    if (fs.existsSync(filePath)) {
-      fs.unlinkSync(filePath);
+    if (fs.existsSync(fullPath)) {
+      try {
+        fs.unlinkSync(fullPath);
+      } catch (e) {
+        console.error(`Failed to delete lesson file: ${fullPath}`, e);
+      }
     }
   }
 
   private uploadResourceFile(file: Express.Multer.File) {
-    if (!ALLOWED_RESOURCE_TYPES.includes(file.mimetype)) {
-      throw new BadRequestException('Invalid resource file type');
+    if (!file) {
+      throw new BadRequestException('No file provided');
     }
-
-    if (file.size > MAX_RESOURCE_SIZE) {
-      throw new BadRequestException('Resource file is too large');
-    }
-
-    const uploadDir = path.join(process.cwd(), 'uploads', 'documents');
-
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-
-    const ext = path.extname(file.originalname);
-    const fileName = `${randomUUID()}${ext}`;
-    const filePath = path.join(uploadDir, fileName);
-
-    fs.writeFileSync(filePath, file.buffer);
 
     return {
-      fileUrl: `/uploads/documents/${fileName}`,
+      fileUrl: `/uploads/documents/${file.filename}`,
       fileType: this.mapResourceType(file.mimetype),
     };
   }

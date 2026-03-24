@@ -18,8 +18,7 @@ import { UpdateLessonDto } from './dto/update-lesson.dto';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { ReorderLessonsDto } from './dto/lesson-reorder.dto';
-// import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
-// import { GetUser } from '../auth/decorators/get-user.decorator';
+import { getMulterOptions, FileType } from '../file/multer.config';
 
 @Controller()
 @UseGuards(JwtGuard)
@@ -27,7 +26,7 @@ export class LessonsController {
   constructor(private readonly lessonsService: LessonsService) {}
 
   @Post('sections/:sectionId/lessons')
-  @UseInterceptors(FileInterceptor('video'))
+  @UseInterceptors(FileInterceptor('video', getMulterOptions(FileType.VIDEO)))
   createLesson(
     @GetUser('id') userId: string,
     @Param('sectionId') sectionId: string,
@@ -38,7 +37,7 @@ export class LessonsController {
   }
 
   @Post('lessons/:lessonId/resources')
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', getMulterOptions(FileType.DOCUMENT)))
   uploadLessonResource(
     @GetUser('id') userId: string,
     @Param('lessonId') lessonId: string,
@@ -77,7 +76,7 @@ export class LessonsController {
   }
 
   @Put('lessons/:id')
-  @UseInterceptors(FileInterceptor('video'))
+  @UseInterceptors(FileInterceptor('video', getMulterOptions(FileType.VIDEO)))
   updateLesson(
     @GetUser('id') userId: string,
     @Param('id') lessonId: string,

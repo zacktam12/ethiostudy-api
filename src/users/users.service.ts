@@ -216,24 +216,9 @@ export class UsersService {
     if (!file) {
       throw new BadRequestException('No file provided');
     }
-
-    if (file.size > MAX_AVATAR_SIZE) {
-      throw new BadRequestException('Avatar must be 5MB or less');
-    }
-
-    const uploadDir = path.join(process.cwd(), 'uploads', 'avatars', userId);
-
-    if (!fs.existsSync(uploadDir)) {
-      fs.mkdirSync(uploadDir, { recursive: true });
-    }
-
-    const ext = path.extname(file.originalname);
-    const fileName = `${randomUUID()}${ext}`;
-    const filePath = path.join(uploadDir, fileName);
-
-    fs.writeFileSync(filePath, file.buffer);
-
-    return `/uploads/avatars/${userId}/${fileName}`;
+    // File is already saved by diskStorage securely
+    // file.filename contains the UUID filename
+    return `/uploads/avatars/${file.filename}`;
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {
