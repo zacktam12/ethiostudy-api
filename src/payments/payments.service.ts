@@ -196,9 +196,153 @@ export class PaymentsService {
     }
   }
 
+  async checkoutCart(user: User) {
+    // 1. Fetch user's cart items with published courses
+    const cartItems = await this.prisma.cartItem.findMany({
+      where: { userId: user.id },
+      include: {
+        course: {
+          include: { teacher: true },
+        },
+      },
+    });
+
+    if (cartItems.length === 0) {
+      throw new BadRequestException('Your cart is empty');
+    }
+
+    // Filter out unpublished or free courses as a safety check
+    const validItems = cartItems.filter(
+      (item) => item.course.status === 'PUBLISHED' && item.course.price > 0,
+    );
+
+    if (validItems.length === 0) {
+      throw new BadRequestException('No valid items in the cart to checkout');
+    }
+
+    // Check for existing active/completed enrollments to prevent double charging
+    for (const item of validItems) {
+      const existing = await this.prisma.enrollment.findUnique({
+        where: {
+          studentId_courseId: { studentId: user.id, courseId: item.course.id },
+        },
+      });
+      if (existing) {
+        if (existing.status === 'active' || existing.progress > 0) {
+          throw new ConflictException(
+            `You are already enrolled in '${item.course.title}'. Please remove it from the cart.`,
+          );
+        }
+        // If pending payment, we let the transaction proceed (we'll delete old payment info below)
+      }
+    }
+
+    // 2. Generate a single Transaction Reference
+    const tx_ref = await this.chapaService.generateTransactionReference();
+
+    let totalAmount = 0;
+
+    // 3. Create all Enrollments and Payments inside a transaction
+    await this.prisma.$transaction(async (prisma) => {
+      for (const item of validItems) {
+        const course = item.course;
+        const amount = course.discountPrice ?? course.price;
+        totalAmount += amount;
+
+        const commissionRate = 15.0; // Dynamic config if needed
+        const platformFee = amount * (commissionRate / 100);
+        const teacherEarning = amount - platformFee;
+
+        // Cleanup pending enrollments if they existed
+        const existingEnrollment = await prisma.enrollment.findUnique({
+          where: {
+            studentId_courseId: { studentId: user.id, courseId: course.id },
+          },
+        });
+
+        if (existingEnrollment) {
+          await prisma.payment.deleteMany({
+            where: { enrollmentId: existingEnrollment.id },
+          });
+          await prisma.enrollment.delete({
+            where: { id: existingEnrollment.id },
+          });
+        }
+
+        // Create Enrollment as pending
+        const enrollment = await prisma.enrollment.create({
+          data: {
+            studentId: user.id,
+            courseId: course.id,
+            status: 'pending_payment',
+            progress: 0,
+          },
+        });
+
+        // Create Payment record bound to the single tx_ref
+        await prisma.payment.create({
+          data: {
+            enrollmentId: enrollment.id,
+            amount,
+            platformFee,
+            teacherEarning,
+            commissionRate,
+            chapaTxRef: tx_ref,
+            teacherProfileId: course.teacherId,
+          },
+        });
+      }
+    });
+
+    // 4. Initialize Payment with Chapa using the Total Amount
+    try {
+      const response = await this.chapaService.initialize({
+        first_name: user.firstName,
+        last_name: user.lastName,
+        email: user.email,
+        currency: 'ETB',
+        amount: totalAmount.toString(),
+        tx_ref: tx_ref,
+        callback_url: `${this.configService.get('FRONTEND_URL')}/payment/callback`,
+        return_url: `${this.configService.get('FRONTEND_URL')}/payment/success`,
+        customization: {
+          title: 'Cart Checkout',
+          description: `Enrollment for ${validItems.length} course(s)`,
+        },
+      });
+
+      return {
+        success: true,
+        message: 'Cart checkout initialized successfully',
+        data: {
+          paymentUrl: response.data.checkout_url,
+          transactionId: tx_ref,
+          amount: totalAmount,
+          currency: 'ETB',
+        },
+      };
+    } catch (error) {
+      // Rollback all pending records on chapa initialize failure
+      await this.prisma.$transaction(async (prisma) => {
+        const enrollments = await prisma.enrollment.findMany({
+          where: { studentId: user.id, payment: { chapaTxRef: tx_ref } },
+        });
+        await prisma.payment.deleteMany({ where: { chapaTxRef: tx_ref } });
+        for (const enrol of enrollments) {
+          await prisma.enrollment.delete({ where: { id: enrol.id } });
+        }
+      });
+
+      this.logger.error('Chapa cart initialization failed', error);
+      throw new BadRequestException(
+        'Payment provider initialization failed. Please try again.',
+      );
+    }
+  }
+
   async verifyPayment(tx_ref: string) {
-    // Check if payment exists
-    const payment = await this.prisma.payment.findUnique({
+    // Check if payments exist
+    const payments = await this.prisma.payment.findMany({
       where: { chapaTxRef: tx_ref },
       include: {
         enrollment: {
@@ -207,18 +351,23 @@ export class PaymentsService {
       },
     });
 
-    if (!payment) {
+    if (!payments || payments.length === 0) {
       throw new NotFoundException('Payment record not found');
     }
 
-    if (payment.status === PaymentStatus.COMPLETED) {
+    // Check if they are already completed
+    const alreadyCompleted = payments.every(
+      (p) => p.status === PaymentStatus.COMPLETED,
+    );
+
+    if (alreadyCompleted) {
       return {
         success: true,
         data: {
-          transactionId: payment.chapaTxRef,
+          transactionId: tx_ref,
           status: 'SUCCESS',
-          amount: Number(payment.amount),
-          verifiedAt: payment.paidAt?.toISOString(),
+          amount: payments.reduce((acc, p) => acc + Number(p.amount), 0),
+          verifiedAt: payments[0].paidAt?.toISOString(),
           enrollmentStatus: 'ACTIVE',
         },
       };
@@ -229,60 +378,77 @@ export class PaymentsService {
       const response = await this.chapaService.verify({ tx_ref });
 
       if (response.status === 'success' || response.data.status === 'success') {
-        // Update Payment and Enrollment
+        // Update all Payments and Enrollments
         await this.prisma.$transaction(async (prisma) => {
-          // 1. Mark Payment as COMPLETED
-          await prisma.payment.update({
-            where: { id: payment.id },
-            data: {
-              status: PaymentStatus.COMPLETED,
-              paidAt: new Date(),
-            },
-          });
+          for (const payment of payments) {
+            if (payment.status === PaymentStatus.COMPLETED) continue;
 
-          // 2. Activate Enrollment
-          await prisma.enrollment.update({
-            where: { id: payment.enrollment.id },
-            data: { status: 'active' },
-          });
-
-          // 3. Update Teacher's Total Earnings & Available Balance
-          if (payment.teacherProfileId) {
-            await prisma.teacherProfile.update({
-              where: { id: payment.teacherProfileId },
+            // 1. Mark Payment as COMPLETED
+            await prisma.payment.update({
+              where: { id: payment.id },
               data: {
-                totalEarnings: {
-                  increment: payment.teacherEarning,
+                status: PaymentStatus.COMPLETED,
+                paidAt: new Date(),
+              },
+            });
+
+            // 2. Activate Enrollment
+            await prisma.enrollment.update({
+              where: { id: payment.enrollment.id },
+              data: { status: 'active' },
+            });
+
+            // 3. Update Teacher's Total Earnings & Available Balance
+            if (payment.teacherProfileId) {
+              await prisma.teacherProfile.update({
+                where: { id: payment.teacherProfileId },
+                data: {
+                  totalEarnings: {
+                    increment: payment.teacherEarning,
+                  },
+                  availableBalance: {
+                    increment: payment.teacherEarning,
+                  },
                 },
-                availableBalance: {
-                  increment: payment.teacherEarning,
+              });
+            }
+
+            // 4. Update Course Enrollment Count
+            await prisma.course.update({
+              where: { id: payment.enrollment.courseId },
+              data: {
+                totalEnrollments: {
+                  increment: 1,
                 },
               },
             });
-          }
 
-          // 4. Update Course Enrollement Count
-          await prisma.course.update({
-            where: { id: payment.enrollment.courseId },
-            data: {
-              totalEnrollments: {
-                increment: 1,
+            // 5. If this payment came from a checkout cart, remove the item from cart
+            await prisma.cartItem.deleteMany({
+              where: {
+                userId: payment.enrollment.studentId,
+                courseId: payment.enrollment.courseId,
               },
-            },
-          });
+            });
+          }
         });
 
-        // Send payment confirmation notification
+        // Send payment confirmation notification(s)
         try {
-          await this.notificationsService.sendPaymentConfirmation(
-            payment.enrollment.studentId,
-            payment.enrollment.course.title,
-            Number(payment.amount),
-            tx_ref,
-          );
+          for (const payment of payments) {
+            if (payment.status !== PaymentStatus.COMPLETED) {
+              // only send for newly verified
+              await this.notificationsService.sendPaymentConfirmation(
+                payment.enrollment.studentId,
+                payment.enrollment.course.title,
+                Number(payment.amount),
+                tx_ref,
+              );
+            }
+          }
         } catch (error) {
           this.logger.error(
-            `Failed to send payment confirmation for tx_ref ${tx_ref} to user ${payment.enrollment.studentId}:`,
+            `Failed to send payment confirmation for tx_ref ${tx_ref}`,
             error,
           );
         }
@@ -292,25 +458,29 @@ export class PaymentsService {
           data: {
             transactionId: tx_ref,
             status: 'SUCCESS',
-            amount: Number(payment.amount),
+            amount: payments.reduce((acc, p) => acc + Number(p.amount), 0),
             verifiedAt: new Date().toISOString(),
             enrollmentStatus: 'ACTIVE',
           },
         };
       } else {
-        // Handle failure?
-        await this.prisma.payment.update({
-          where: { id: payment.id },
-          data: { status: PaymentStatus.FAILED },
-        });
+        // Handle failure by failing all payments
+        for (const payment of payments) {
+          if (payment.status !== PaymentStatus.COMPLETED) {
+            await this.prisma.payment.update({
+              where: { id: payment.id },
+              data: { status: PaymentStatus.FAILED },
+            });
+          }
+        }
         return {
           success: false,
           data: {
             transactionId: tx_ref,
             status: 'FAILED',
-            amount: Number(payment.amount),
+            amount: payments.reduce((acc, p) => acc + Number(p.amount), 0),
             verifiedAt: null,
-            enrollmentStatus: payment.enrollment.status,
+            enrollmentStatus: 'FAILED',
           },
         };
       }

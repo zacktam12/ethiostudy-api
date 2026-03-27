@@ -102,6 +102,7 @@ model User {
   lessonAnswers      LessonAnswer[]
   wishlist           Course[]             @relation("UserWishlist")
   passwordResetTokens PasswordResetToken[]
+  cartItems          CartItem[]
 
   @@map("users")
 }
@@ -203,6 +204,7 @@ model Course {
   enrollments   Enrollment[]
   ratings       Rating[]
   wishlistUsers User[]         @relation("UserWishlist")
+  cartItems     CartItem[]
 
   // Indexes for performance optimization
   @@index([teacherId])
@@ -406,7 +408,7 @@ model Payment {
   commissionRate Float         @default(15.0)
   platformFee    Float
   teacherEarning Float
-  chapaTxRef     String        @unique
+  chapaTxRef     String        // Note: Not unique anymore because 1 transaction can pay for multiple courses in a cart
   status         PaymentStatus @default(PENDING)
   currency       String        @default("ETB")
   metadata       Json?
@@ -418,6 +420,7 @@ model Payment {
   teacherProfile   TeacherProfile? @relation(fields: [teacherProfileId], references: [id])
   teacherProfileId String?
 
+  @@index([chapaTxRef])
   @@map("payments")
 }
 
@@ -561,3 +564,17 @@ model PasswordResetToken {
   @@index([userId])
   @@map("password_reset_tokens")
 }
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  courseId  String
+  createdAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, courseId])
+  @@map("cart_items")
+}
+
