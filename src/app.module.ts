@@ -29,6 +29,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { LessonNotesModule } from './lesson-notes/lesson-notes.module';
 import { QnaModule } from './qna/qna.module';
 import { PayoutsModule } from './payouts/payouts.module';
+import { CartModule } from './cart/cart.module';
 @Module({
   imports: [
     ConfigModule.forRoot({
@@ -65,6 +66,7 @@ import { PayoutsModule } from './payouts/payouts.module';
     LessonNotesModule,
     QnaModule,
     PayoutsModule,
+    CartModule,
   ],
   providers: [
     {

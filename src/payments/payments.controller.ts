@@ -59,6 +59,17 @@ export class PaymentsController {
     return this.paymentsService.initializePayment(user, dto);
   }
 
+  @Post('checkout-cart')
+  @UseGuards(JwtGuard)
+  @ApiOperation({ summary: 'Initialize cart checkout' })
+  @ApiResponse({
+    status: 201,
+    description: 'Cart checkout initialized successfully',
+  })
+  async checkoutCart(@GetUser() user: User) {
+    return this.paymentsService.checkoutCart(user);
+  }
+
   @Get('verify/:tx_ref')
   @ApiOperation({ summary: 'Verify payment status' })
   @ApiResponse({
