@@ -102,13 +102,13 @@ export class CoursesController {
     return this.coursesService.listCourses(query);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get course details by ID' })
+  @Get(':idOrSlug')
+  @ApiOperation({ summary: 'Get course details by ID or Slug' })
   @ApiResponse({ status: 200, description: 'Returns course details' })
   @ApiResponse({ status: 404, description: 'Course not found' })
-  async getCourseById(@Param('id') courseId: string) {
+  async getCourseById(@Param('idOrSlug') identifier: string) {
     try {
-      return await this.coursesService.getCourseById(courseId);
+      return await this.coursesService.getCourseById(identifier);
     } catch (error) {
       if (error instanceof NotFoundException) {
         throw new NotFoundException(error.message);

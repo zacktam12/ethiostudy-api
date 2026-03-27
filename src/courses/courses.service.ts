@@ -54,7 +54,6 @@ export class CoursesService {
 
     // Create course first (without file URLs)
 
-
     //get lesson and get section
     const course = await this.prisma.course.create({
       data: {
@@ -87,21 +86,24 @@ export class CoursesService {
     if (!fs.existsSync(courseUploadDir))
       fs.mkdirSync(courseUploadDir, { recursive: true });
 
-const saveFile = (file: Express.Multer.File, folder: string, allowedTypes: string[]) => {
-  // Check MIME type
-  if (!allowedTypes.includes(file.mimetype)) {
-    throw new BadRequestException(
-      `Invalid file type. Allowed types: ${allowedTypes.join(', ')}`,
-    );
-  }
+    const saveFile = (
+      file: Express.Multer.File,
+      folder: string,
+      allowedTypes: string[],
+    ) => {
+      // Check MIME type
+      if (!allowedTypes.includes(file.mimetype)) {
+        throw new BadRequestException(
+          `Invalid file type. Allowed types: ${allowedTypes.join(', ')}`,
+        );
+      }
 
-  const ext = path.extname(file.originalname);
-  const fileName = `${randomUUID()}${ext}`;
-  const filePath = path.join(folder, fileName);
-  fs.writeFileSync(filePath, file.buffer);
-  return `/uploads/courses/${course.id}/${fileName}`;
-};
-
+      const ext = path.extname(file.originalname);
+      const fileName = `${randomUUID()}${ext}`;
+      const filePath = path.join(folder, fileName);
+      fs.writeFileSync(filePath, file.buffer);
+      return `/uploads/courses/${course.id}/${fileName}`;
+    };
 
     let thumbnailUrl: string | null = null;
     let previewVideoUrl: string | null = null;
@@ -255,165 +257,168 @@ const saveFile = (file: Express.Multer.File, folder: string, allowedTypes: strin
   //   };
   // }
 
-  async getCourseById(courseId: string) {
-  const course = await this.prisma.course.findUnique({
-    where: { id: courseId },
-    include: {
-      teacher: {
-        include: {
-          user: true,
-          courses: {
-            include: { enrollments: true },
-          },
-        },
+  async getCourseById(identifier: string) {
+    const course = await this.prisma.course.findFirst({
+      where: {
+        OR: [{ id: identifier }, { slug: identifier }],
       },
-      category: true,
-      sections: {
-        include: {
-          lessons: {
-            include: {
-              resources: true, // needed for totalResources
+      include: {
+        teacher: {
+          include: {
+            user: true,
+            courses: {
+              include: { enrollments: true },
             },
           },
-          quiz: {
-            select: { id: true }, // only existence check
+        },
+        category: true,
+        sections: {
+          include: {
+            lessons: {
+              include: {
+                resources: true, // needed for totalResources
+              },
+            },
+            quiz: {
+              select: { id: true }, // only existence check
+            },
           },
         },
+        enrollments: true,
+        ratings: true,
       },
-      enrollments: true,
-      ratings: true,
-    },
-  });
+    });
 
-  if (!course) {
-    throw new NotFoundException('Course not found');
-  }
-
-  // ===============================
-  // CALCULATIONS
-  // ===============================
-
-  let totalLessons = 0;
-  let totalDurationSeconds = 0;
-  let totalQuizzes = 0;
-  let totalResources = 0;
-  let totalArticles = 0;
-
-  const formattedSections = course.sections.map((section) => {
-    const lessonCount = section.lessons.length;
-    totalLessons += lessonCount;
-
-    if (section.quiz) {
-      totalQuizzes++;
+    if (!course) {
+      throw new NotFoundException('Course not found');
     }
 
-    const sectionDuration = section.lessons.reduce((sum, lesson) => {
-      // count resources
-      totalResources += lesson.resources.length;
+    // ===============================
+    // CALCULATIONS
+    // ===============================
 
-      // count articles
-      if (lesson.article) {
-        totalArticles++;
+    let totalLessons = 0;
+    let totalDurationSeconds = 0;
+    let totalQuizzes = 0;
+    let totalResources = 0;
+    let totalArticles = 0;
+
+    const formattedSections = course.sections.map((section) => {
+      const lessonCount = section.lessons.length;
+      totalLessons += lessonCount;
+
+      if (section.quiz) {
+        totalQuizzes++;
       }
 
-      return sum + (lesson.duration ?? 0);
-    }, 0);
+      const sectionDuration = section.lessons.reduce((sum, lesson) => {
+        // count resources
+        totalResources += lesson.resources.length;
 
-    totalDurationSeconds += sectionDuration;
+        // count articles
+        if (lesson.article) {
+          totalArticles++;
+        }
 
-    const hours = Math.floor(sectionDuration / 3600);
-    const minutes = Math.floor((sectionDuration % 3600) / 60);
+        return sum + (lesson.duration ?? 0);
+      }, 0);
 
-    const formattedLessons = section.lessons.map((lesson) => ({
-      id: lesson.id,
-      title: lesson.title,
-      description: lesson.description,
-      duration: lesson.duration,
-      videoUrl: lesson.videoUrl,
-      article: lesson.article,
-      isPreview: lesson.isFree,
-      order: lesson.order,
-      resources: lesson.resources,
-    }));
+      totalDurationSeconds += sectionDuration;
+
+      const hours = Math.floor(sectionDuration / 3600);
+      const minutes = Math.floor((sectionDuration % 3600) / 60);
+
+      const formattedLessons = section.lessons.map((lesson) => ({
+        id: lesson.id,
+        title: lesson.title,
+        description: lesson.description,
+        duration: lesson.duration,
+        videoUrl: lesson.videoUrl,
+        article: lesson.article,
+        isPreview: lesson.isFree,
+        order: lesson.order,
+        resources: lesson.resources,
+      }));
+
+      return {
+        id: section.id,
+        title: section.title,
+        description: section.description,
+        order: section.order,
+        lessons: formattedLessons,
+        lessonCount,
+        duration: `${hours}h ${minutes}m`,
+        hasQuiz: !!section.quiz,
+      };
+    });
+
+    const totalHours = Math.floor(totalDurationSeconds / 3600);
+    const totalMinutes = Math.floor((totalDurationSeconds % 3600) / 60);
+
+    const averageRating =
+      course.ratings.length > 0
+        ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) /
+          course.ratings.length
+        : 0;
+
+    const totalStudents = course.teacher.courses.reduce(
+      (sum, c) => sum + c.enrollments.length,
+      0,
+    );
+
+    // ===============================
+    // RESPONSE
+    // ===============================
 
     return {
-      id: section.id,
-      title: section.title,
-      description: section.description,
-      order: section.order,
-      lessons: formattedLessons,
-      lessonCount,
-      duration: `${hours}h ${minutes}m`,
-      hasQuiz: !!section.quiz,
+      success: true,
+      data: {
+        id: course.id,
+        title: course.title,
+        slug: course.slug,
+        description: course.description,
+        shortDescription: course.shortDescription,
+        price: course.price,
+        discountPrice: course.discountPrice,
+        currency: 'ETB',
+
+        totalRating: Number(averageRating.toFixed(1)),
+        totalEnrollments: course.enrollments.length,
+
+        totalLessons,
+        totalQuizzes,
+        totalResources, // ✅ added
+        totalArticles, // ✅ added
+        totalDuration: `${totalHours}h ${totalMinutes}m`,
+
+        educationalLevel: course.educationalLevel,
+        gradeLevel: course.gradeLevel,
+        requirements: course.requirements,
+        learningOutcomes: course.learningOutcomes,
+        thumbnailUrl: course.thumbnailUrl,
+        previewVideoUrl: course.previewVideoUrl,
+        status: course.status,
+        publishedAt: course.publishedAt,
+
+        teacher: {
+          id: course.teacher.id,
+          name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
+          avatarUrl: course.teacher.user.avatarUrl,
+          headline: course.teacher.headline,
+          bio: course.teacher.bio,
+          totalStudents,
+        },
+
+        category: {
+          id: course.category.id,
+          name: course.category.name,
+          slug: course.category.slug,
+        },
+
+        sections: formattedSections,
+      },
     };
-  });
-
-  const totalHours = Math.floor(totalDurationSeconds / 3600);
-  const totalMinutes = Math.floor((totalDurationSeconds % 3600) / 60);
-
-  const averageRating =
-    course.ratings.length > 0
-      ? course.ratings.reduce((sum, r) => sum + r.ratingValue, 0) /
-        course.ratings.length
-      : 0;
-
-  const totalStudents = course.teacher.courses.reduce(
-    (sum, c) => sum + c.enrollments.length,
-    0,
-  );
-
-  // ===============================
-  // RESPONSE
-  // ===============================
-
-  return {
-    success: true,
-    data: {
-      id: course.id,
-      title: course.title,
-      description: course.description,
-      shortDescription: course.shortDescription,
-      price: course.price,
-      discountPrice: course.discountPrice,
-      currency: 'ETB',
-
-      totalRating: Number(averageRating.toFixed(1)),
-      totalEnrollments: course.enrollments.length,
-
-      totalLessons,
-      totalQuizzes,
-      totalResources,   // ✅ added
-      totalArticles,    // ✅ added
-      totalDuration: `${totalHours}h ${totalMinutes}m`,
-
-      educationalLevel: course.educationalLevel,
-      gradeLevel: course.gradeLevel,
-      requirements: course.requirements,
-      learningOutcomes: course.learningOutcomes,
-      thumbnailUrl: course.thumbnailUrl,
-      previewVideoUrl: course.previewVideoUrl,
-      status: course.status,
-      publishedAt: course.publishedAt,
-
-      teacher: {
-        id: course.teacher.id,
-        name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
-        avatarUrl: course.teacher.user.avatarUrl,
-        headline: course.teacher.headline,
-        bio: course.teacher.bio,
-        totalStudents,
-      },
-
-      category: {
-        id: course.category.id,
-        name: course.category.name,
-        slug: course.category.slug,
-      },
-
-      sections: formattedSections,
-    },
-  };
-}
+  }
 
   // for update course endpoint
   async updateCourse(
