@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier */
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -30,9 +31,21 @@ export class QnaService {
     const page = parseInt(query.page) || 1;
     const limit = parseInt(query.limit) || 20;
     const skip = (page - 1) * limit;
-
+    // 1. DYNAMICALLY DETECT THE REQUESTED SCOPE
+    let whereClause: any = { lessonId }; // Default to 'lesson' scope
+    if (query.scope === 'section' && query.sectionId) {
+      whereClause = { sectionId: query.sectionId }; // Broaden query to the entire section
+    } else if (query.scope === 'course' && query.courseId) {
+      whereClause = { courseId: query.courseId }; // Broaden query to the entire course
+    }
+    // 2. DYNAMICALLY SORT THE QUESTIONS (Optional Extension)
+    let orderByClause: any = { createdAt: 'desc' }; // default: 'recent'
+    if (query.sortBy === 'popular') {
+      orderByClause = { upvotes: 'desc' };
+    }
     const questions = await this.prisma.lessonQuestion.findMany({
-      where: { lessonId },
+      where: whereClause,
+      orderBy: orderByClause,
       skip,
       take: limit,
       include: {
@@ -74,11 +87,9 @@ export class QnaService {
         },
       },
     });
-
     const total = await this.prisma.lessonQuestion.count({
-      where: { lessonId },
+      where: whereClause,
     });
-
     return { page, limit, total, questions };
   }
 
