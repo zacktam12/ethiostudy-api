@@ -1,3 +1,4 @@
+/* eslint-disable prettier/prettier */
 import {
   Body,
   Controller,
@@ -154,6 +155,29 @@ export class RatingsController {
     return {
       success: true,
       message: 'Rating deleted successfully',
+    };
+  }
+
+  @Get('courses/:courseId/ratings/me')
+  @UseGuards(JwtGuard, RolesGuard)
+  @Roles(UserRole.STUDENT)
+  @ApiOperation({
+    summary: 'Get current user rating for a course',
+    description:
+      'Fetches the rating that the current student submitted for a course',
+  })
+  @ApiResponse({ status: 200, description: 'Returns your rating' })
+  @ApiNotFoundResponse({ description: 'Rating not found' })
+  @ApiUnauthorizedResponse({ description: 'Unauthorized' })
+  async getMyRating(
+    @Param('courseId') courseId: string,
+    @GetUser('id') userId: string,
+  ) {
+    const rating = await this.ratingsService.getMyRating(userId, courseId);
+
+    return {
+      success: true,
+      data: rating,
     };
   }
 }

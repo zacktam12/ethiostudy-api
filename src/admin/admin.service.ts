@@ -142,22 +142,21 @@ export class AdminService {
       teacher: {
         id: verification.teacher.id,
         headline: verification.teacher.headline,
+        bio: verification.teacher.bio,
+        socialLinks: verification.teacher.socialLinks,
+        expertise: verification.teacher.expertise,
         user: {
           id: verification.teacher.user.id,
           firstName: verification.teacher.user.firstName,
           lastName: verification.teacher.user.lastName,
           email: verification.teacher.user.email,
+          avatarUrl: verification.teacher.user.avatarUrl,
         },
       },
     };
   }
 
-
-   async approveTeacher(
-    verificationId: string,
-    notes: string,
-    adminId: string,
-  ) {
+  async approveTeacher(verificationId: string, notes: string, adminId: string) {
     const verification = await this.prisma.teacherVerification.findUnique({
       where: { id: verificationId },
       include: {

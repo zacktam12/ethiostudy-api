@@ -1,18 +1,40 @@
+/* eslint-disable prettier/prettier */
 import {
   BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
+  Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateRatingDto } from './dto/create-rating.dto';
 import { GetRatingsDto, SortRating } from './dto/get-ratings.dto';
 import { UpdateRatingDto } from './dto/update-rating.dto';
+import { NotificationsService } from 'src/notifications/notifications.service';
 
 @Injectable()
 export class RatingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly logger = new Logger(RatingsService.name);
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
+
+  async getMyRating(userId: string, courseId: string) {
+    const rating = await this.prisma.rating.findFirst({
+      where: {
+        courseId,
+        studentId: userId,
+      },
+    });
+
+    if (!rating) {
+      throw new NotFoundException('Rating not found');
+    }
+
+    return rating;
+  }
 
   async createRating(userId: string, courseId: string, dto: CreateRatingDto) {
     const { rating, comment } = dto;
