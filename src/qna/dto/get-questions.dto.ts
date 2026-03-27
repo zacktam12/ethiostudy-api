@@ -1,4 +1,3 @@
-/* eslint-disable prettier/prettier */
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, IsInt, Min, IsIn } from 'class-validator';
 import { Type } from 'class-transformer';
@@ -36,7 +35,6 @@ export class GetQuestionsDto {
   @IsIn(['recent', 'popular', 'unanswered'])
   sortBy?: string;
 
-  // Add these alongside scope and sortBy!
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
