@@ -1,6 +1,9 @@
-
-import { Injectable, NotFoundException, BadRequestException } from "@nestjs/common";
-import { PrismaService } from "../prisma/prisma.service";
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class CartService {
@@ -21,20 +24,20 @@ export class CartService {
             teacher: {
               select: {
                 user: {
-                  select: { firstName: true, lastName: true }
-                }
-              }
-            }
-          }
-        }
+                  select: { firstName: true, lastName: true },
+                },
+              },
+            },
+          },
+        },
       },
-      orderBy: { createdAt: "desc" }
+      orderBy: { createdAt: 'desc' },
     });
 
     let totalOriginalPrice = 0;
     let totalPrice = 0;
 
-    const formattedItems = cartItems.map(item => {
+    const formattedItems = cartItems.map((item) => {
       const originalPrice = item.course.price || 0;
       const currentPrice = item.course.discountPrice ?? item.course.price ?? 0;
 
@@ -49,7 +52,9 @@ export class CartService {
         originalPrice,
         price: currentPrice,
         thumbnailUrl: item.course.thumbnailUrl,
-        teacherName: item.course.teacher ? `${item.course.teacher.user.firstName} ${item.course.teacher.user.lastName}` : "Unknown"
+        teacherName: item.course.teacher
+          ? `${item.course.teacher.user.firstName} ${item.course.teacher.user.lastName}`
+          : 'Unknown',
       };
     });
 
@@ -60,47 +65,49 @@ export class CartService {
         totalItems: formattedItems.length,
         totalOriginalPrice,
         totalPrice,
-        savings: totalOriginalPrice - totalPrice
-      }
+        savings: totalOriginalPrice - totalPrice,
+      },
     };
   }
 
   async addToCart(userId: string, courseId: string) {
     // 1. Check if course exists and is published
     const course = await this.prisma.course.findUnique({
-      where: { id: courseId, status: "PUBLISHED" }
+      where: { id: courseId, status: 'PUBLISHED' },
     });
 
     if (!course) {
-      throw new NotFoundException("Course not found or not available for purchase");
+      throw new NotFoundException(
+        'Course not found or not available for purchase',
+      );
     }
 
     // 2. Check if student already enrolled
     const enrollment = await this.prisma.enrollment.findUnique({
       where: {
-        studentId_courseId: { studentId: userId, courseId }
-      }
+        studentId_courseId: { studentId: userId, courseId },
+      },
     });
 
     if (enrollment) {
-      throw new BadRequestException("You are already enrolled in this course");
+      throw new BadRequestException('You are already enrolled in this course');
     }
 
     // 3. Add to cart (upsert to handle if it already exists without erroring)
     await this.prisma.cartItem.upsert({
       where: {
-        userId_courseId: { userId, courseId }
+        userId_courseId: { userId, courseId },
       },
       update: {}, // Do nothing if it exists
       create: {
         userId,
-        courseId
-      }
+        courseId,
+      },
     });
 
     return {
       success: true,
-      message: "Course added to cart successfully"
+      message: 'Course added to cart successfully',
     };
   }
 
@@ -108,8 +115,8 @@ export class CartService {
     try {
       await this.prisma.cartItem.delete({
         where: {
-          userId_courseId: { userId, courseId }
-        }
+          userId_courseId: { userId, courseId },
+        },
       });
     } catch (error) {
       // Ignored if it doesn't exist
@@ -117,19 +124,18 @@ export class CartService {
 
     return {
       success: true,
-      message: "Course removed from cart"
+      message: 'Course removed from cart',
     };
   }
 
   async clearCart(userId: string) {
     await this.prisma.cartItem.deleteMany({
-      where: { userId }
+      where: { userId },
     });
 
     return {
       success: true,
-      message: "Cart cleared"
+      message: 'Cart cleared',
     };
   }
 }
-

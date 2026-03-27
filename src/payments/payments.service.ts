@@ -315,9 +315,10 @@ export class PaymentsService {
         success: true,
         message: 'Cart checkout initialized successfully',
         data: {
-          checkoutUrl: response.data.checkout_url,
+          paymentUrl: response.data.checkout_url,
           transactionId: tx_ref,
-          totalAmount,
+          amount: totalAmount,
+          currency: 'ETB',
         },
       };
     } catch (error) {
@@ -463,19 +464,23 @@ export class PaymentsService {
           },
         };
       } else {
-        // Handle failure?
-        await this.prisma.payment.update({
-          where: { id: payment.id },
-          data: { status: PaymentStatus.FAILED },
-        });
+        // Handle failure by failing all payments
+        for (const payment of payments) {
+          if (payment.status !== PaymentStatus.COMPLETED) {
+            await this.prisma.payment.update({
+              where: { id: payment.id },
+              data: { status: PaymentStatus.FAILED },
+            });
+          }
+        }
         return {
           success: false,
           data: {
             transactionId: tx_ref,
             status: 'FAILED',
-            amount: Number(payment.amount),
+            amount: payments.reduce((acc, p) => acc + Number(p.amount), 0),
             verifiedAt: null,
-            enrollmentStatus: payment.enrollment.status,
+            enrollmentStatus: 'FAILED',
           },
         };
       }
