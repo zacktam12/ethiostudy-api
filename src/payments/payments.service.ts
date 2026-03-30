@@ -295,6 +295,15 @@ export class PaymentsService {
     });
 
     // 4. Initialize Payment with Chapa using the Total Amount
+    const baseUrl =
+      this.configService.get<string>('APP_URL') || 'http://localhost:3002';
+    let frontendUrl =
+      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+
+    if (frontendUrl.includes('localhost')) {
+      frontendUrl = baseUrl;
+    }
+
     try {
       const response = await this.chapaService.initialize({
         first_name: user.firstName,
@@ -303,11 +312,11 @@ export class PaymentsService {
         currency: 'ETB',
         amount: totalAmount.toString(),
         tx_ref: tx_ref,
-        callback_url: `${this.configService.get('FRONTEND_URL')}/payment/callback`,
-        return_url: `${this.configService.get('FRONTEND_URL')}/payment/success`,
+        callback_url: `${baseUrl}/api/v1/payments/webhook`,
+        return_url: `${frontendUrl}/payment/success?tx_ref=${tx_ref}`,
         customization: {
           title: 'Cart Checkout',
-          description: `Enrollment for ${validItems.length} course(s)`,
+          description: `Enrollment for ${validItems.length} courses`,
         },
       });
 
