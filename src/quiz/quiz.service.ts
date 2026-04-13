@@ -35,6 +35,7 @@ export class QuizService {
       questionType,
       timeLimit,
       passScore,
+      type,
     } = dto;
 
     // 1. Fetch section and verify ownership
@@ -162,6 +163,7 @@ export class QuizService {
           sectionId: section.id,
           title: `Quiz for ${section.title}`,
           description: `AI generated quiz for section: ${section.title}`,
+          type: type ?? 'SECTION_QUIZ',
           timeLimit: timeLimit ?? numQuestions * 2, // Default to 2 minutes per question
           passScore: passScore ?? 70, // Default to 70%
         },
@@ -207,7 +209,8 @@ export class QuizService {
     file: Express.Multer.File,
     userId: string,
   ) {
-    const { sectionId, title, description, timeLimit, passScore, mode } = dto;
+    const { sectionId, title, description, timeLimit, passScore, mode, type } =
+      dto;
 
     const section = await this.prisma.section.findUnique({
       where: { id: sectionId },
@@ -244,7 +247,7 @@ export class QuizService {
     }
 
     this.validateQuestions(questions);
-         // Prevent duplicate quiz per section (if rule is 1 quiz per section)
+    // Prevent duplicate quiz per section (if rule is 1 quiz per section)
 
     // Prevent duplicate quiz per section (if rule is 1 quiz per section)
     const existingQuiz = await this.prisma.quiz.findUnique({
@@ -261,6 +264,7 @@ export class QuizService {
           sectionId,
           title,
           description,
+          type: type ?? 'SECTION_QUIZ',
           timeLimit,
           passScore,
         },
@@ -308,7 +312,6 @@ export class QuizService {
           text: c.text,
           isCorrect: c.isCorrect,
         })),
-        
       })),
     };
   }
@@ -544,6 +547,7 @@ export class QuizService {
           description: dto.description,
           timeLimit: dto.timeLimit,
           passScore: dto.passScore,
+          type: dto.type,
           isPublished: dto.isPublished,
         },
       });
@@ -590,159 +594,155 @@ export class QuizService {
     });
   }
 
-
-
   async getQuiz(quizId: string, userId: string) {
-  const quiz = await this.prisma.quiz.findUnique({
-    where: { id: quizId },
-    include: {
-      section: {
-        include: { course: true },
-      },
-      questions: {
-        orderBy: { order: 'asc' },
-        include: {
-          choices: {
-            orderBy: { order: 'asc' },
+    const quiz = await this.prisma.quiz.findUnique({
+      where: { id: quizId },
+      include: {
+        section: {
+          include: { course: true },
+        },
+        questions: {
+          orderBy: { order: 'asc' },
+          include: {
+            choices: {
+              orderBy: { order: 'asc' },
+            },
           },
         },
       },
-    },
-  });
+    });
 
-  if (!quiz) throw new NotFoundException('Quiz not found');
+    if (!quiz) throw new NotFoundException('Quiz not found');
 
-  const teacherProfile = await this.prisma.teacherProfile.findUnique({
-    where: { userId },
-  });
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
 
-  if (
-    !teacherProfile ||
-    teacherProfile.id !== quiz.section.course.teacherId
+    if (
+      !teacherProfile ||
+      teacherProfile.id !== quiz.section.course.teacherId
+    ) {
+      throw new ForbiddenException('You cannot access this quiz');
+    }
+
+    return quiz;
+  }
+
+  async addQuestionsToQuiz(
+    quizId: string,
+    questions: CreateQuestionDto[],
+    userId: string,
   ) {
-    throw new ForbiddenException('You cannot access this quiz');
-  }
-
-  return quiz;
-}
-
-
-async addQuestionsToQuiz(
-  quizId: string,
-  questions: CreateQuestionDto[],
-  userId: string,
-) {
-  const quiz = await this.prisma.quiz.findUnique({
-    where: { id: quizId },
-    include: {
-      section: {
-        include: { course: true },
-      },
-      questions: true,
-    },
-  });
-
-  if (!quiz) throw new NotFoundException('Quiz not found');
-
-  const teacherProfile = await this.prisma.teacherProfile.findUnique({
-    where: { userId },
-  });
-
-  if (
-    !teacherProfile ||
-    teacherProfile.id !== quiz.section.course.teacherId
-  ) {
-    throw new ForbiddenException('You cannot modify this quiz');
-  }
-
-  if (!questions || questions.length === 0) {
-    throw new BadRequestException('No questions provided');
-  }
-
-  this.validateQuestions(questions);
-
-  const lastOrder = quiz.questions.length;
-
-  await this.prisma.$transaction(async (tx) => {
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
-
-      const createdQuestion = await tx.question.create({
-        data: {
-          quizId,
-          question: q.question,
-          type: q.type,
-          explanation: q.explanation,
-          order: lastOrder + i + 1,
+    const quiz = await this.prisma.quiz.findUnique({
+      where: { id: quizId },
+      include: {
+        section: {
+          include: { course: true },
         },
-      });
+        questions: true,
+      },
+    });
 
-      for (let j = 0; j < q.choices.length; j++) {
-        await tx.choice.create({
+    if (!quiz) throw new NotFoundException('Quiz not found');
+
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (
+      !teacherProfile ||
+      teacherProfile.id !== quiz.section.course.teacherId
+    ) {
+      throw new ForbiddenException('You cannot modify this quiz');
+    }
+
+    if (!questions || questions.length === 0) {
+      throw new BadRequestException('No questions provided');
+    }
+
+    this.validateQuestions(questions);
+
+    const lastOrder = quiz.questions.length;
+
+    await this.prisma.$transaction(async (tx) => {
+      for (let i = 0; i < questions.length; i++) {
+        const q = questions[i];
+
+        const createdQuestion = await tx.question.create({
           data: {
-            questionId: createdQuestion.id,
-            text: q.choices[j].text,
-            isCorrect: q.choices[j].isCorrect,
-            order: j + 1,
+            quizId,
+            question: q.question,
+            type: q.type,
+            explanation: q.explanation,
+            order: lastOrder + i + 1,
           },
         });
-      }
-    }
-  });
 
-  return this.prisma.quiz.findUnique({
-    where: { id: quizId },
-    include: {
-      questions: {
-        orderBy: { order: 'asc' },
-        include: {
-          choices: {
-            orderBy: { order: 'asc' },
+        for (let j = 0; j < q.choices.length; j++) {
+          await tx.choice.create({
+            data: {
+              questionId: createdQuestion.id,
+              text: q.choices[j].text,
+              isCorrect: q.choices[j].isCorrect,
+              order: j + 1,
+            },
+          });
+        }
+      }
+    });
+
+    return this.prisma.quiz.findUnique({
+      where: { id: quizId },
+      include: {
+        questions: {
+          orderBy: { order: 'asc' },
+          include: {
+            choices: {
+              orderBy: { order: 'asc' },
+            },
           },
         },
       },
-    },
-  });
-}
-
-
-async deleteQuiz(quizId: string, userId: string) {
-  const quiz = await this.prisma.quiz.findUnique({
-    where: { id: quizId },
-    include: {
-      section: {
-        include: { course: true },
-      },
-    },
-  });
-
-  if (!quiz) throw new NotFoundException('Quiz not found');
-
-  const teacherProfile = await this.prisma.teacherProfile.findUnique({
-    where: { userId },
-  });
-
-  if (
-    !teacherProfile ||
-    teacherProfile.id !== quiz.section.course.teacherId
-  ) {
-    throw new ForbiddenException('You cannot delete this quiz');
+    });
   }
 
-  await this.prisma.$transaction(async (tx) => {
-    await tx.choice.deleteMany({
-      where: { question: { quizId } },
-    });
-
-    await tx.question.deleteMany({
-      where: { quizId },
-    });
-
-    await tx.quiz.delete({
+  async deleteQuiz(quizId: string, userId: string) {
+    const quiz = await this.prisma.quiz.findUnique({
       where: { id: quizId },
+      include: {
+        section: {
+          include: { course: true },
+        },
+      },
     });
-  });
 
-  return { message: 'Quiz deleted successfully' };
-}
+    if (!quiz) throw new NotFoundException('Quiz not found');
+
+    const teacherProfile = await this.prisma.teacherProfile.findUnique({
+      where: { userId },
+    });
+
+    if (
+      !teacherProfile ||
+      teacherProfile.id !== quiz.section.course.teacherId
+    ) {
+      throw new ForbiddenException('You cannot delete this quiz');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      await tx.choice.deleteMany({
+        where: { question: { quizId } },
+      });
+
+      await tx.question.deleteMany({
+        where: { quizId },
+      });
+
+      await tx.quiz.delete({
+        where: { id: quizId },
+      });
+    });
+
+    return { message: 'Quiz deleted successfully' };
+  }
 }

@@ -7,7 +7,7 @@ import {
   Min,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { QuestionType } from 'generated/prisma/enums';
+import { QuestionType, QuizType } from 'generated/prisma/enums';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GenerateQuizDto {
@@ -71,6 +71,16 @@ export class GenerateQuizDto {
   @Min(1)
   @Max(100)
   passScore?: number;
+
+  @ApiPropertyOptional({
+    description:
+      'The type of the quiz (PRACTICE, SECTION_QUIZ, FINAL_EXAM). Defaults to SECTION_QUIZ.',
+    enum: Object.values(QuizType),
+    example: QuizType.SECTION_QUIZ,
+  })
+  @IsOptional()
+  @IsEnum(QuizType)
+  type?: QuizType;
 
   @ApiPropertyOptional({
     type: 'string',
