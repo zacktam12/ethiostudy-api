@@ -113,9 +113,12 @@ export class ProgressService {
       },
     });
 
-    // Get all quizzes for the course
+    // Get all non-practice quizzes for the course
     const quizzes = await this.prisma.quiz.findMany({
-      where: { section: { courseId } },
+      where: {
+        section: { courseId },
+        type: { not: 'PRACTICE' },
+      },
       select: { id: true, passScore: true },
     });
 
