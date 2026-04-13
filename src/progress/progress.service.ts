@@ -5,7 +5,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
-import { ProgressStatus } from 'generated/prisma/enums';
+import { ProgressStatus, QuizAttemptStatus } from 'generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
@@ -75,45 +75,101 @@ export class ProgressService {
       },
     });
 
-    // Count total lessons
-    const totalLessons = await this.prisma.lesson.count({
-      where: {
-        section: {
-          courseId,
-        },
+    const progressStats = await this.calculateCourseProgress(
+      userId,
+      courseId,
+      enrollment.id,
+    );
+
+    return {
+      success: true,
+      message: 'Lesson marked as completed',
+      data: {
+        enrollmentId: enrollment.id,
+        lessonId,
+        status: 'COMPLETED',
+        progress: progressStats.progress,
+        totalCompleted: progressStats.completedItems,
+        totalLessons: progressStats.totalItems,
       },
+    };
+  }
+
+  async calculateCourseProgress(
+    userId: string,
+    courseId: string,
+    enrollmentId: string,
+  ) {
+    // Count total published lessons
+    const totalLessons = await this.prisma.lesson.count({
+      where: { section: { courseId } },
     });
 
-    // Count completed lessons
-    const totalCompleted = await this.prisma.lessonProgress.count({
+    // Count completed lessons for the enrollment
+    const totalCompletedLessons = await this.prisma.lessonProgress.count({
       where: {
-        enrollmentId: enrollment.id,
+        enrollmentId,
         status: ProgressStatus.COMPLETED,
       },
     });
 
-    // Calculate percentage
-    const progress =
-      totalLessons === 0
-        ? 0
-        : Math.round((totalCompleted / totalLessons) * 100);
+    // Get all quizzes for the course
+    const quizzes = await this.prisma.quiz.findMany({
+      where: { section: { courseId } },
+      select: { id: true, passScore: true },
+    });
 
-    // Update enrollment progress
+    let passedQuizzesCount = 0;
+    for (const quiz of quizzes) {
+      const passedAttempt = await this.prisma.quizAttempt.findFirst({
+        where: {
+          studentId: userId,
+          quizId: quiz.id,
+          score: { gte: quiz.passScore },
+          status: QuizAttemptStatus.COMPLETED,
+        },
+      });
+      if (passedAttempt) passedQuizzesCount++;
+    }
+
+    const totalQuizzes = quizzes.length;
+    const totalItems = totalLessons + totalQuizzes;
+    const completedItems = totalCompletedLessons + passedQuizzesCount;
+
+    const progress =
+      totalItems === 0 ? 0 : Math.round((completedItems / totalItems) * 100);
+
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: { id: enrollmentId },
+    });
+
+    if (!enrollment) return { progress: 0, completedItems: 0, totalItems: 0 };
+
+    // Only update if changed or marked as completed
     await this.prisma.enrollment.update({
-      where: { id: enrollment.id },
+      where: { id: enrollmentId },
       data: {
         progress,
-        completedAt: progress === 100 ? new Date() : undefined,
+        completedAt:
+          progress === 100 && !enrollment.completedAt
+            ? new Date()
+            : enrollment.completedAt,
       },
     });
 
     if (progress === 100 && enrollment.progress !== 100) {
       try {
-        await this.notificationsService.sendCourseCompletion(
-          userId,
-          lesson.section.course.title,
-          courseId,
-        );
+        const course = await this.prisma.course.findUnique({
+          where: { id: courseId },
+          select: { title: true },
+        });
+        if (course) {
+          await this.notificationsService.sendCourseCompletion(
+            userId,
+            course.title,
+            courseId,
+          );
+        }
       } catch (error) {
         this.logger.error(
           `Failed to send course completion notification for course ${courseId} to user ${userId}:`,
@@ -123,16 +179,13 @@ export class ProgressService {
     }
 
     return {
-      success: true,
-      message: 'Lesson marked as completed',
-      data: {
-        enrollmentId: enrollment.id,
-        lessonId,
-        status: 'COMPLETED',
-        progress,
-        totalCompleted,
-        totalLessons,
-      },
+      progress,
+      completedItems,
+      totalItems,
+      totalCompletedLessons,
+      totalLessons,
+      passedQuizzesCount,
+      totalQuizzes,
     };
   }
 }

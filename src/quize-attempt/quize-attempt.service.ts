@@ -1,16 +1,20 @@
 import {
-    BadRequestException,
+  BadRequestException,
   ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { ProgressService } from '../progress/progress.service';
 import { QuizAttemptStatus } from 'generated/prisma/enums';
 import { SubmitQuizDto } from './dto/quiz-attempt.dto';
 
 @Injectable()
 export class QuizAttemptService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly progressService: ProgressService,
+  ) {}
 
   async startQuizAttempt(quizId: string, studentId: string) {
     const quiz = await this.prisma.quiz.findUnique({
@@ -84,9 +88,7 @@ export class QuizAttemptService {
     };
   }
 
-
-
-    async submitQuizAnswers(
+  async submitQuizAnswers(
     attemptId: string,
     dto: SubmitQuizDto,
     studentId: string,
@@ -177,21 +179,23 @@ export class QuizAttemptService {
       },
     });
 
-    // ✅ Update progress if passed
-    if (passed) {
-      await this.prisma.enrollment.update({
-        where: {
-          studentId_courseId: {
-            studentId,
-            courseId: attempt.quiz.section.course.id,
-          },
-        },
-        data: {
-          progress: {
-            increment: 10, // example logic
-          },
-        },
-      });
+    let progressStats: any = null;
+
+    // Get enrollment id correctly since we passed studentId & courseId before
+    const courseId = attempt.quiz.section.course.id;
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: {
+        studentId_courseId: { studentId, courseId },
+      },
+    });
+
+    // ✅ Update progress using the unified service
+    if (enrollment) {
+      progressStats = await this.progressService.calculateCourseProgress(
+        studentId,
+        courseId,
+        enrollment.id,
+      );
     }
 
     return {
@@ -205,6 +209,8 @@ export class QuizAttemptService {
         totalQuestions,
         correctAnswers,
         completedAt: updatedAttempt.completedAt,
+        progressUpdated: !!enrollment,
+        newProgress: progressStats?.progress,
       },
     };
   }
