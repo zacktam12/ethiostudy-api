@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -71,33 +75,61 @@ export class CertificateService {
   ): Promise<CertificateResponseDto> {
     const enrollment = await this.prisma.enrollment.findUnique({
       where: { id: enrollmentId },
-      include: { 
-        student: true, 
+      include: {
+        student: true,
         course: {
           include: {
             teacher: {
               include: {
-                user: true
-              }
-            }
-          }
+                user: true,
+              },
+            },
+          },
         },
-        certificate: true 
+        certificate: true,
       },
     });
 
     if (!enrollment) throw new NotFoundException('Enrollment not found');
     if (enrollment.studentId !== userId)
-      throw new ForbiddenException('You can only generate certificates for your own enrollments');
+      throw new ForbiddenException(
+        'You can only generate certificates for your own enrollments',
+      );
     if (enrollment.status !== 'completed' && !enrollment.completedAt)
       throw new ForbiddenException('Course not completed yet');
+
+    // Make sure they passed all final exams if any exist
+    const finalExams = await this.prisma.quiz.findMany({
+      where: {
+        section: { courseId: enrollment.courseId },
+        type: 'FINAL_EXAM',
+      },
+    });
+
+    for (const exam of finalExams) {
+      const passedAttempt = await this.prisma.quizAttempt.findFirst({
+        where: {
+          studentId: userId,
+          quizId: exam.id,
+          score: { gte: exam.passScore },
+          status: 'COMPLETED',
+        },
+      });
+
+      if (!passedAttempt) {
+        throw new ForbiddenException(
+          `You must pass the final exam "${exam.title}" to get your certificate.`,
+        );
+      }
+    }
 
     if (enrollment.certificate) {
       return {
         certificateId: enrollment.certificate.id,
         studentName: `${enrollment.student.firstName} ${enrollment.student.lastName}`,
         courseName: enrollment.course.title,
-        completionDate: enrollment.completedAt?.toISOString().split('T')[0] ?? '',
+        completionDate:
+          enrollment.completedAt?.toISOString().split('T')[0] ?? '',
         certificateUrl: enrollment.certificate.filePath,
       };
     }
@@ -109,12 +141,13 @@ export class CertificateService {
     const fileName = `${certificateId}.pdf`;
     const filePath = path.join(uploadDir, fileName);
 
-    const teacherName = enrollment.course.teacher?.user 
+    const teacherName = enrollment.course.teacher?.user
       ? `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`
       : 'Instructor';
 
     const studentName = `${enrollment.student.firstName} ${enrollment.student.lastName}`;
-    const completionDate = enrollment.completedAt?.toISOString().split('T')[0] ?? '';
+    const completionDate =
+      enrollment.completedAt?.toISOString().split('T')[0] ?? '';
 
     // Generate QR code for verification
     const verificationUrl = `http://localhost:3000/verify/certificate/${certificateId}`;
@@ -140,7 +173,12 @@ export class CertificateService {
          .stroke();
 
       // Ribbon image top-right
-      const ribbonPath = path.join(process.cwd(), 'uploads', 'certificate-assets', 'ribbon.png');
+      const ribbonPath = path.join(
+        process.cwd(),
+        'uploads',
+        'certificate-assets',
+        'ribbon.png',
+      );
       if (fs.existsSync(ribbonPath)) {
         doc.image(ribbonPath, doc.page.width - 150, 40, { width: 100 });
       }
@@ -239,8 +277,8 @@ export class CertificateService {
         id: certificateId,
         enrollmentId,
         filePath: `/uploads/certificates/${fileName}`,
-      },}
-    );
+      },
+    });
 
     return {
       certificateId,

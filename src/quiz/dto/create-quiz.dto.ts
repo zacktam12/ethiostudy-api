@@ -11,6 +11,7 @@ import {
 import { Type } from 'class-transformer';
 import { CreateQuestionDto } from './create-question.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { QuizType } from 'generated/prisma/enums';
 
 export enum QuizMode {
   MANUAL = 'manual',
@@ -66,6 +67,16 @@ export class CreateQuizDto {
 
   @ApiPropertyOptional({
     description:
+      'The type of the quiz (PRACTICE, SECTION_QUIZ, FINAL_EXAM). Defaults to SECTION_QUIZ.',
+    enum: Object.values(QuizType),
+    example: QuizType.SECTION_QUIZ,
+  })
+  @IsOptional()
+  @IsEnum(QuizType)
+  type?: QuizType;
+
+  @ApiPropertyOptional({
+    description:
       'If true, returns the parsed quiz without saving to DB (useful for bulk upload preview)',
     example: false,
   })
@@ -78,11 +89,6 @@ export class CreateQuizDto {
     description: 'Array of questions (required if mode is MANUAL)',
     type: [CreateQuestionDto],
   })
-
-
-
-  
-
   @ValidateIf((o) => o.mode === QuizMode.MANUAL)
   @IsArray()
   @ValidateNested({ each: true })

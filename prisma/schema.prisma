@@ -59,6 +59,12 @@ enum QuizAttemptStatus {
   COMPLETED
 }
 
+enum QuizType {
+  PRACTICE
+  SECTION_QUIZ
+  FINAL_EXAM
+}
+
 enum PayoutStatus {
   PENDING
   APPROVED
@@ -92,17 +98,17 @@ model User {
   updatedAt                DateTime  @updatedAt
 
   // Relations
-  teacherProfile  TeacherProfile?
-  enrollments     Enrollment[]
-  quizAttempts    QuizAttempt[]
-  ratings         Rating[]
-  notifications   Notification[]
-  notes           LessonNote[]
-  lessonQuestions LessonQuestion[]
-  lessonAnswers      LessonAnswer[]
-  wishlist           Course[]             @relation("UserWishlist")
+  teacherProfile      TeacherProfile?
+  enrollments         Enrollment[]
+  quizAttempts        QuizAttempt[]
+  ratings             Rating[]
+  notifications       Notification[]
+  notes               LessonNote[]
+  lessonQuestions     LessonQuestion[]
+  lessonAnswers       LessonAnswer[]
+  wishlist            Course[]             @relation("UserWishlist")
   passwordResetTokens PasswordResetToken[]
-  cartItems          CartItem[]
+  cartItems           CartItem[]
 
   @@map("users")
 }
@@ -278,6 +284,7 @@ model Quiz {
   sectionId   String   @unique
   title       String
   description String?
+  type        QuizType @default(SECTION_QUIZ)
   timeLimit   Int? // in minutes
   passScore   Int      @default(70)
   isPublished Boolean  @default(false)
@@ -408,7 +415,7 @@ model Payment {
   commissionRate Float         @default(15.0)
   platformFee    Float
   teacherEarning Float
-  chapaTxRef     String        // Note: Not unique anymore because 1 transaction can pay for multiple courses in a cart
+  chapaTxRef     String // Note: Not unique anymore because 1 transaction can pay for multiple courses in a cart
   status         PaymentStatus @default(PENDING)
   currency       String        @default("ETB")
   metadata       Json?
@@ -577,4 +584,3 @@ model CartItem {
   @@unique([userId, courseId])
   @@map("cart_items")
 }
-

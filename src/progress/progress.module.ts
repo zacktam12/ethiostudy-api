@@ -7,5 +7,6 @@ import { NotificationsModule } from '../notifications/notifications.module';
   imports: [NotificationsModule],
   providers: [ProgressService],
   controllers: [ProgressController],
+  exports: [ProgressService],
 })
 export class ProgressModule {}
