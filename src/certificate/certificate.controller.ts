@@ -1,11 +1,9 @@
 // src/certificate/certificate.controller.ts
-import { Controller, Get, Param, UseGuards, Public } from '@nestjs/common';
+import { Controller, Get, Param, UseGuards } from '@nestjs/common';
 import { CertificateService } from './certificate.service';
-// import { JwtAuthGuard } from '../auth/guards/jwt.guard';
 import { GetUser } from '../auth/decorators/get-user.decorators';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';
 import { CertificateResponseDto } from './dto/certificate-response.dto';
-// import { CertificateResponseDto } from './dto/certificate-response.dto';
 
 @Controller('certificates')
 export class CertificateController {
