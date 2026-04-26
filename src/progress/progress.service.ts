@@ -7,6 +7,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { ProgressStatus, QuizAttemptStatus } from 'generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
+import { CertificateService } from '../certificate/certificate.service';
 
 @Injectable()
 export class ProgressService {
@@ -15,6 +16,7 @@ export class ProgressService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
+    private certificateService: CertificateService,
   ) {}
 
   async markLessonComplete(
@@ -153,6 +155,7 @@ export class ProgressService {
       where: { id: enrollmentId },
       data: {
         progress,
+        status: progress === 100 ? 'completed' : enrollment.status,
         completedAt:
           progress === 100 && !enrollment.completedAt
             ? new Date()
@@ -171,6 +174,24 @@ export class ProgressService {
             userId,
             course.title,
             courseId,
+          );
+        }
+
+        // Proactively generate certificate
+        try {
+          await this.certificateService.generateCertificate(
+            enrollmentId,
+            userId,
+          );
+          this.logger.log(
+            `Certificate generated for user ${userId} on completion of course ${courseId}`,
+          );
+        } catch (certError) {
+          // We don't want to fail the whole progress update if certificate generation fails
+          // maybe due to missing assets or final exam not yet passed (though 100% progress usually implies passed)
+          this.logger.error(
+            `Auto-certificate generation failed for user ${userId}:`,
+            certError,
           );
         }
       } catch (error) {
