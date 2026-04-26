@@ -34,8 +34,8 @@ export class CertificateService {
       certificateId: certificate.id,
       studentName: `${certificate.enrollment.student.firstName} ${certificate.enrollment.student.lastName}`,
       courseName: certificate.enrollment.course.title,
-      completionDate: certificate.enrollment.enrollmentDate.toISOString().split('T')[0],
-      certificateUrl: certificate.filePath,
+      completionDate: certificate.enrollment.createdAt.toISOString().split('T')[0],
+      certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${certificate.filePath}`,
     };
   }
 
@@ -64,8 +64,8 @@ export class CertificateService {
       studentName: `${cert.enrollment.student.firstName} ${cert.enrollment.student.lastName}`,
       courseName: cert.enrollment.course.title,
       completionDate: cert.enrollment.completedAt?.toISOString().split('T')[0] ?? 
-                      cert.enrollment.enrollmentDate.toISOString().split('T')[0],
-      certificateUrl: cert.filePath,
+                      cert.enrollment.createdAt.toISOString().split('T')[0],
+      certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${cert.filePath}`,
     }));
   }
 
@@ -130,7 +130,7 @@ export class CertificateService {
         courseName: enrollment.course.title,
         completionDate:
           enrollment.completedAt?.toISOString().split('T')[0] ?? '',
-        certificateUrl: enrollment.certificate.filePath,
+        certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${enrollment.certificate.filePath}`,
       };
     }
 
@@ -150,7 +150,8 @@ export class CertificateService {
       enrollment.completedAt?.toISOString().split('T')[0] ?? '';
 
     // Generate QR code for verification
-    const verificationUrl = `http://localhost:3000/verify/certificate/${certificateId}`;
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const verificationUrl = `${frontendUrl}/verify/certificate/${certificateId}`;
     const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl);
 
     await new Promise<void>((resolve, reject) => {
@@ -285,7 +286,7 @@ export class CertificateService {
       studentName,
       courseName: enrollment.course.title,
       completionDate,
-      certificateUrl: `/uploads/certificates/${fileName}`,
+      certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}/uploads/certificates/${fileName}`,
     };
   }
 }
