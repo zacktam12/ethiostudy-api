@@ -366,7 +366,8 @@ export class NotificationsService {
     userName: string,
     token: string,
   ): Promise<void> {
-    const frontendUrl = this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const frontendUrl =
+      this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
     const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
 
     const html = `
@@ -421,7 +422,9 @@ export class NotificationsService {
       });
       this.logger.log(`Password reset email sent to ${email}`);
     } else {
-      this.logger.warn(`SMTP not configured. Password reset email not sent to ${email}`);
+      this.logger.warn(
+        `SMTP not configured. Password reset email not sent to ${email}`,
+      );
     }
   }
 

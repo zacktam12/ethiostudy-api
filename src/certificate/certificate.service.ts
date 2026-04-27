@@ -15,7 +15,9 @@ import { CertificateResponseDto } from './dto/certificate-response.dto';
 export class CertificateService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async verifyCertificate(certificateId: string): Promise<CertificateResponseDto> {
+  async verifyCertificate(
+    certificateId: string,
+  ): Promise<CertificateResponseDto> {
     const certificate = await this.prisma.certificate.findUnique({
       where: { id: certificateId },
       include: {
@@ -34,7 +36,9 @@ export class CertificateService {
       certificateId: certificate.id,
       studentName: `${certificate.enrollment.student.firstName} ${certificate.enrollment.student.lastName}`,
       courseName: certificate.enrollment.course.title,
-      completionDate: certificate.enrollment.createdAt.toISOString().split('T')[0],
+      completionDate: certificate.enrollment.createdAt
+        .toISOString()
+        .split('T')[0],
       certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${certificate.filePath}`,
     };
   }
@@ -63,8 +67,9 @@ export class CertificateService {
       certificateId: cert.id,
       studentName: `${cert.enrollment.student.firstName} ${cert.enrollment.student.lastName}`,
       courseName: cert.enrollment.course.title,
-      completionDate: cert.enrollment.completedAt?.toISOString().split('T')[0] ?? 
-                      cert.enrollment.createdAt.toISOString().split('T')[0],
+      completionDate:
+        cert.enrollment.completedAt?.toISOString().split('T')[0] ??
+        cert.enrollment.createdAt.toISOString().split('T')[0],
       certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${cert.filePath}`,
     }));
   }
@@ -163,15 +168,17 @@ export class CertificateService {
       doc.rect(0, 0, doc.page.width, doc.page.height).fill('#fdfbf7');
 
       // Decorative border
-      doc.rect(20, 20, doc.page.width - 40, doc.page.height - 40)
-         .lineWidth(2)
-         .strokeColor('#c41e3a')
-         .stroke();
-      
-      doc.rect(25, 25, doc.page.width - 50, doc.page.height - 50)
-         .lineWidth(0.5)
-         .strokeColor('#c41e3a')
-         .stroke();
+      doc
+        .rect(20, 20, doc.page.width - 40, doc.page.height - 40)
+        .lineWidth(2)
+        .strokeColor('#c41e3a')
+        .stroke();
+
+      doc
+        .rect(25, 25, doc.page.width - 50, doc.page.height - 50)
+        .lineWidth(0.5)
+        .strokeColor('#c41e3a')
+        .stroke();
 
       // Ribbon image top-right
       const ribbonPath = path.join(
@@ -185,88 +192,131 @@ export class CertificateService {
       }
 
       // Certificate Title
-      doc.fillColor('#1a1a1a')
-         .font('Helvetica-Bold')
-         .fontSize(48)
-         .text('CERTIFICATE', 60, 120);
+      doc
+        .fillColor('#1a1a1a')
+        .font('Helvetica-Bold')
+        .fontSize(48)
+        .text('CERTIFICATE', 60, 120);
 
-      doc.fontSize(20)
-         .font('Helvetica')
-         .fillColor('#444444')
-         .text('OF COMPLETION', 60, 165);
+      doc
+        .fontSize(20)
+        .font('Helvetica')
+        .fillColor('#444444')
+        .text('OF COMPLETION', 60, 165);
 
       // Presented To
-      doc.fillColor('#888888')
-         .fontSize(12)
-         .font('Helvetica')
-         .text('THIS IS TO CERTIFY THAT', 60, 230);
+      doc
+        .fillColor('#888888')
+        .fontSize(12)
+        .font('Helvetica')
+        .text('THIS IS TO CERTIFY THAT', 60, 230);
 
       // Recipient Name
-      const scriptFontPath = path.join(process.cwd(), 'fonts', 'GreatVibes-Regular.ttf');
+      const scriptFontPath = path.join(
+        process.cwd(),
+        'fonts',
+        'GreatVibes-Regular.ttf',
+      );
       if (fs.existsSync(scriptFontPath)) {
-        doc.font(scriptFontPath)
-           .fillColor('#c41e3a')
-           .fontSize(60)
-           .text(studentName, 60, 260, { width: 500, align: 'left' });
+        doc
+          .font(scriptFontPath)
+          .fillColor('#c41e3a')
+          .fontSize(60)
+          .text(studentName, 60, 260, { width: 500, align: 'left' });
       } else {
-        doc.font('Times-BoldItalic')
-           .fillColor('#c41e3a')
-           .fontSize(48)
-           .text(studentName, 60, 260, { width: 500, align: 'left' });
+        doc
+          .font('Times-BoldItalic')
+          .fillColor('#c41e3a')
+          .fontSize(48)
+          .text(studentName, 60, 260, { width: 500, align: 'left' });
       }
 
       // Horizontal line under name
-      doc.moveTo(60, 330)
-         .lineTo(400, 330)
-         .strokeColor('#e0e0e0')
-         .lineWidth(1)
-         .stroke();
+      doc
+        .moveTo(60, 330)
+        .lineTo(400, 330)
+        .strokeColor('#e0e0e0')
+        .lineWidth(1)
+        .stroke();
 
       // Course Title
-      doc.fillColor('#1a1a1a')
-         .fontSize(14)
-         .font('Helvetica-Bold')
-         .text(`HAS SUCCESSFULLY COMPLETED THE COURSE`, 60, 360);
+      doc
+        .fillColor('#1a1a1a')
+        .fontSize(14)
+        .font('Helvetica-Bold')
+        .text(`HAS SUCCESSFULLY COMPLETED THE COURSE`, 60, 360);
 
-      doc.fillColor('#c41e3a')
-         .fontSize(24)
-         .font('Helvetica-Bold')
-         .text(enrollment.course.title.toUpperCase(), 60, 385, { width: 480 });
+      doc
+        .fillColor('#c41e3a')
+        .fontSize(24)
+        .font('Helvetica-Bold')
+        .text(enrollment.course.title.toUpperCase(), 60, 385, { width: 480 });
 
       // Certification text
-      doc.fontSize(11)
-         .font('Helvetica')
-         .fillColor('#666666')
-         .text(
-           `Issued on ${completionDate} by Ethio Study Learning Platform. This achievement recognizes the dedication and effort put forth in mastering the course materials and requirements.`,
-           60, 450,
-           { width: 400, align: 'left', lineGap: 4 }
-         );
+      doc
+        .fontSize(11)
+        .font('Helvetica')
+        .fillColor('#666666')
+        .text(
+          `Issued on ${completionDate} by Ethio Study Learning Platform. This achievement recognizes the dedication and effort put forth in mastering the course materials and requirements.`,
+          60,
+          450,
+          { width: 400, align: 'left', lineGap: 4 },
+        );
 
       // QR Code for verification
       doc.image(qrCodeDataUrl, doc.page.width - 160, 450, { width: 80 });
-      doc.fontSize(8)
-         .fillColor('#888888')
-         .text('Scan to verify', doc.page.width - 160, 535, { width: 80, align: 'center' });
+      doc
+        .fontSize(8)
+        .fillColor('#888888')
+        .text('Scan to verify', doc.page.width - 160, 535, {
+          width: 80,
+          align: 'center',
+        });
 
       // Signatures
       const sigY = doc.page.height - 150;
-      
+
       // Left Signature
-      doc.moveTo(60, sigY + 40).lineTo(200, sigY + 40).strokeColor('#333').stroke();
-      doc.fontSize(10).fillColor('#1a1a1a').font('Helvetica-Bold').text('ETHIO STUDY', 60, sigY + 50);
-      doc.fontSize(8).fillColor('#888888').font('Helvetica').text('Authorized Platform', 60, sigY + 65);
+      doc
+        .moveTo(60, sigY + 40)
+        .lineTo(200, sigY + 40)
+        .strokeColor('#333')
+        .stroke();
+      doc
+        .fontSize(10)
+        .fillColor('#1a1a1a')
+        .font('Helvetica-Bold')
+        .text('ETHIO STUDY', 60, sigY + 50);
+      doc
+        .fontSize(8)
+        .fillColor('#888888')
+        .font('Helvetica')
+        .text('Authorized Platform', 60, sigY + 65);
 
       // Right Signature
       const rightSigX = doc.page.width - 200;
-      doc.moveTo(rightSigX, sigY + 40).lineTo(rightSigX + 140, sigY + 40).strokeColor('#333').stroke();
-      doc.fontSize(10).fillColor('#1a1a1a').font('Helvetica-Bold').text(teacherName.toUpperCase(), rightSigX, sigY + 50);
-      doc.fontSize(8).fillColor('#888888').font('Helvetica').text('Course Instructor', rightSigX, sigY + 65);
+      doc
+        .moveTo(rightSigX, sigY + 40)
+        .lineTo(rightSigX + 140, sigY + 40)
+        .strokeColor('#333')
+        .stroke();
+      doc
+        .fontSize(10)
+        .fillColor('#1a1a1a')
+        .font('Helvetica-Bold')
+        .text(teacherName.toUpperCase(), rightSigX, sigY + 50);
+      doc
+        .fontSize(8)
+        .fillColor('#888888')
+        .font('Helvetica')
+        .text('Course Instructor', rightSigX, sigY + 65);
 
       // Certificate ID (Serial Number) at the bottom
-      doc.fontSize(9)
-         .fillColor('#aaaaaa')
-         .text(`Certificate ID: ${certificateId}`, 60, doc.page.height - 50);
+      doc
+        .fontSize(9)
+        .fillColor('#aaaaaa')
+        .text(`Certificate ID: ${certificateId}`, 60, doc.page.height - 50);
 
       doc.end();
       stream.on('finish', () => resolve());

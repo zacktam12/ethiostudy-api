@@ -76,10 +76,7 @@ describe('AnalyticsService', () => {
               },
             },
           ],
-          ratings: [
-            { ratingValue: 5 },
-            { ratingValue: 4 },
-          ],
+          ratings: [{ ratingValue: 5 }, { ratingValue: 4 }],
         },
       ]);
 

@@ -7,7 +7,6 @@ import {
   Patch,
   Post,
   Put,
-  
   UseGuards,
 } from '@nestjs/common';
 import { SectionsService } from './sections.service';
@@ -31,11 +30,7 @@ export class SectionsController {
     @Body() dto: CreateSectionDto,
     @GetUser('id') userId: string,
   ) {
-    const section = await this.sectionsService.create(
-      courseId,
-      dto,
-      userId,
-    );
+    const section = await this.sectionsService.create(courseId, dto, userId);
 
     return {
       success: true,
@@ -45,7 +40,11 @@ export class SectionsController {
   }
 
   @Put('sections/:id')
-  async update(@Param('id') id: string, @Body() dto: UpdateSectionDto,  @GetUser('id') userId: string) {
+  async update(
+    @Param('id') id: string,
+    @Body() dto: UpdateSectionDto,
+    @GetUser('id') userId: string,
+  ) {
     const section = await this.sectionsService.update(id, dto, userId);
 
     return {
@@ -56,7 +55,7 @@ export class SectionsController {
   }
 
   @Delete('sections/:id')
-  async delete(@Param('id') id: string,  @GetUser('id') userId: string) {
+  async delete(@Param('id') id: string, @GetUser('id') userId: string) {
     await this.sectionsService.delete(id, userId);
 
     return {
@@ -66,7 +65,10 @@ export class SectionsController {
   }
 
   @Patch('sections/reorder')
-  async reorder(@Body() dto: ReorderSectionsDto,  @GetUser('id') userId: string) {
+  async reorder(
+    @Body() dto: ReorderSectionsDto,
+    @GetUser('id') userId: string,
+  ) {
     await this.sectionsService.reorder(dto, userId);
 
     return {
@@ -76,14 +78,12 @@ export class SectionsController {
   }
 
   @Get('sections/:id')
-  async getSection(@Param('id') id: string){
+  async getSection(@Param('id') id: string) {
     return await this.sectionsService.getSection(id);
   }
 
   @Get('courses/:id/sections')
-  getAllSection(@Param('id') id: string){
+  getAllSection(@Param('id') id: string) {
     return this.sectionsService.getAllSections(id);
   }
-
-
 }

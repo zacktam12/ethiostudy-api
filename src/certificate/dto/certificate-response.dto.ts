@@ -3,6 +3,6 @@ export class CertificateResponseDto {
   certificateId: string;
   studentName: string;
   courseName: string;
-  completionDate: string; 
+  completionDate: string;
   certificateUrl: string;
 }

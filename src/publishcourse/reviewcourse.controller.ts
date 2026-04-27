@@ -8,8 +8,7 @@ import { ReviewcourseService } from './reviewcourse.service';
 @UseGuards(JwtGuard)
 @Controller('publishcourse')
 export class ReviewcourseController {
-
-    constructor(private reviewCourseService: ReviewcourseService){}
+  constructor(private reviewCourseService: ReviewcourseService) {}
 
   @Post(':courseId/publish')
   async publishCourse(

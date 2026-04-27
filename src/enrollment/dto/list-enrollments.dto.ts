@@ -4,7 +4,7 @@ import { Type } from 'class-transformer';
 
 export class ListEnrollmentsDto {
   @IsOptional()
- @IsString()
+  @IsString()
   status?: string;
 
   @IsOptional()

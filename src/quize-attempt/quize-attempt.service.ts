@@ -198,6 +198,13 @@ export class QuizAttemptService {
       );
     }
 
+    const newProgress =
+      progressStats &&
+      typeof progressStats === 'object' &&
+      'progress' in progressStats
+        ? (progressStats as { progress: number }).progress
+        : undefined;
+
     return {
       success: true,
       message: 'Quiz submitted successfully',
@@ -210,7 +217,96 @@ export class QuizAttemptService {
         correctAnswers,
         completedAt: updatedAttempt.completedAt,
         progressUpdated: !!enrollment,
-        newProgress: progressStats?.progress,
+        newProgress,
+      },
+    };
+  }
+
+  async getQuizAttempts(quizId: string, studentId: string) {
+    const attempts = await this.prisma.quizAttempt.findMany({
+      where: {
+        quizId,
+        studentId,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      include: {
+        quiz: {
+          select: {
+            passScore: true,
+          },
+        },
+      },
+    });
+
+    return {
+      success: true,
+      data: attempts.map((attempt) => ({
+        id: attempt.id,
+        score: attempt.score,
+        percentage: attempt.percentage,
+        status: attempt.status,
+        passed: attempt.score >= attempt.quiz.passScore,
+        createdAt: attempt.createdAt,
+        completedAt: attempt.completedAt,
+        totalQuestions: attempt.totalQuestions,
+        correctAnswers: attempt.correctAnswers,
+      })),
+    };
+  }
+
+  async getAttemptDetails(attemptId: string, studentId: string) {
+    const attempt = await this.prisma.quizAttempt.findUnique({
+      where: { id: attemptId },
+      include: {
+        quiz: {
+          include: {
+            questions: {
+              include: {
+                choices: true,
+              },
+            },
+          },
+        },
+        answers: true,
+      },
+    });
+
+    if (!attempt) {
+      throw new NotFoundException('Quiz attempt not found');
+    }
+
+    if (attempt.studentId !== studentId) {
+      throw new ForbiddenException('Not authorized to view this attempt');
+    }
+
+    const { quiz, answers, ...attemptInfo } = attempt;
+
+    const questionsWithUserAnswers = quiz.questions.map((question) => {
+      const userAnswer = answers.find((ans) => ans.questionId === question.id);
+
+      return {
+        id: question.id,
+        question: question.question,
+        questionType: question.type,
+        choices: question.choices,
+        userAnswer: userAnswer
+          ? {
+              selectedChoiceId: userAnswer.selectedChoiceId,
+              isCorrect: userAnswer.isCorrect,
+            }
+          : null,
+      };
+    });
+
+    return {
+      success: true,
+      data: {
+        ...attemptInfo,
+        passed: attempt.score >= quiz.passScore,
+        passScore: quiz.passScore,
+        questions: questionsWithUserAnswers,
       },
     };
   }

@@ -1,10 +1,4 @@
-import {
-  Controller,
-  Post,
-  Param,
-  Body,
-  UseGuards,
-} from '@nestjs/common';
+import { Controller, Post, Param, Body, UseGuards } from '@nestjs/common';
 import { ProgressService } from './progress.service';
 import { MarkLessonCompleteDto } from './dto/mark-lesson-complete.dto';
 import { JwtGuard } from 'src/auth/guards/jwt-auth.guard';

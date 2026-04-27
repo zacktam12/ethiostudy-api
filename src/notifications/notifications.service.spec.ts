@@ -209,7 +209,11 @@ describe('NotificationsService', () => {
     });
 
     it('should send enrollment confirmation', async () => {
-      await service.sendEnrollmentConfirmation('user_1', 'Math Course', 'course_1');
+      await service.sendEnrollmentConfirmation(
+        'user_1',
+        'Math Course',
+        'course_1',
+      );
 
       expect(mockPrisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -223,7 +227,12 @@ describe('NotificationsService', () => {
     });
 
     it('should send payment confirmation', async () => {
-      await service.sendPaymentConfirmation('user_1', 'Math Course', 299.99, 'tx_123');
+      await service.sendPaymentConfirmation(
+        'user_1',
+        'Math Course',
+        299.99,
+        'tx_123',
+      );
 
       expect(mockPrisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -265,7 +274,11 @@ describe('NotificationsService', () => {
     });
 
     it('should send teacher rejection notification', async () => {
-      await service.sendTeacherApplicationStatus('user_1', 'REJECTED', 'Insufficient credentials');
+      await service.sendTeacherApplicationStatus(
+        'user_1',
+        'REJECTED',
+        'Insufficient credentials',
+      );
 
       expect(mockPrisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -279,7 +292,12 @@ describe('NotificationsService', () => {
     });
 
     it('should send new rating notification', async () => {
-      await service.sendNewRatingNotification('user_1', 'Math Course', 5, 'Great course!');
+      await service.sendNewRatingNotification(
+        'user_1',
+        'Math Course',
+        5,
+        'Great course!',
+      );
 
       expect(mockPrisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -293,7 +311,11 @@ describe('NotificationsService', () => {
     });
 
     it('should send new enrollment notification to teacher', async () => {
-      await service.sendNewEnrollmentNotification('user_1', 'Math Course', 'Student Name');
+      await service.sendNewEnrollmentNotification(
+        'user_1',
+        'Math Course',
+        'Student Name',
+      );
 
       expect(mockPrisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({

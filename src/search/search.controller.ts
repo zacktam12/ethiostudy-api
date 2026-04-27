@@ -7,7 +7,6 @@ import { SearchCourseDto } from './dto/search-course.dto';
 export class SearchController {
   constructor(private readonly searchService: SearchService) {}
 
-
   @Get('courses')
   async searchCourses(@Query() query: SearchCourseDto) {
     return this.searchService.searchCourses(query);

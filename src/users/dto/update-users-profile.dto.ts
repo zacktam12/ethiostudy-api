@@ -1,7 +1,6 @@
 import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
 
 export class UpdateProfileDto {
-
   @IsOptional()
   @IsEmail()
   email?: string;
@@ -22,7 +21,4 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsString()
   bio?: string;
-
-
-
 }

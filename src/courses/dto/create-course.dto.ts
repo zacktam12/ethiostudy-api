@@ -9,7 +9,6 @@ import {
 import { Type, Transform } from 'class-transformer';
 
 export class CreateCourseDto {
-
   @IsString()
   @IsNotEmpty()
   title!: string;
@@ -31,7 +30,6 @@ export class CreateCourseDto {
   @IsString()
   @IsNotEmpty()
   educationalLevel!: string;
-
 
   @IsOptional()
   @IsString()

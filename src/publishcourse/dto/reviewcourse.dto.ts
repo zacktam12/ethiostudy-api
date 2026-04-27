@@ -1,7 +1,6 @@
 import { IsOptional, IsBoolean } from 'class-validator';
 
-export class ReviewCourseDto
- {
+export class ReviewCourseDto {
   @IsOptional()
   @IsBoolean()
   confirm?: boolean;

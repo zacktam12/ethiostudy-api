@@ -1,8 +1,7 @@
-import { PrismaService } from "src/prisma/prisma.service";
-import { CoursesService } from "./courses.service";
-import { Test, TestingModule } from "@nestjs/testing";
-import { NotFoundException } from "@nestjs/common";
-
+import { PrismaService } from 'src/prisma/prisma.service';
+import { CoursesService } from './courses.service';
+import { Test, TestingModule } from '@nestjs/testing';
+import { NotFoundException } from '@nestjs/common';
 
 describe('CoursesService', () => {
   let service: CoursesService;
