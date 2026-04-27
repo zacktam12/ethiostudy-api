@@ -7,7 +7,12 @@ import {
   Param,
   UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiOperation,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { NotificationsService } from './notifications.service';
 import { JwtGuard } from '../auth/guards/jwt-auth.guard';
 import { GetUser } from '../auth/decorators/get-user.decorators';
@@ -21,13 +26,21 @@ export class NotificationsController {
 
   @Get()
   @ApiOperation({ summary: 'Get user notifications' })
-  @ApiQuery({ name: 'unreadOnly', required: false, type: Boolean, description: 'Filter unread notifications only' })
+  @ApiQuery({
+    name: 'unreadOnly',
+    required: false,
+    type: Boolean,
+    description: 'Filter unread notifications only',
+  })
   async getNotifications(
     @GetUser('id') userId: string,
     @Query('unreadOnly') unreadOnly?: string,
   ) {
     const showUnreadOnly = unreadOnly === 'true';
-    return this.notificationsService.getUserNotifications(userId, showUnreadOnly);
+    return this.notificationsService.getUserNotifications(
+      userId,
+      showUnreadOnly,
+    );
   }
 
   @Post(':id/read')
@@ -41,9 +54,7 @@ export class NotificationsController {
 
   @Post('read-all')
   @ApiOperation({ summary: 'Mark all notifications as read' })
-  async markAllAsRead(
-    @GetUser('id') userId: string,
-  ) {
+  async markAllAsRead(@GetUser('id') userId: string) {
     return this.notificationsService.markAllAsRead(userId);
   }
 

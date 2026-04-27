@@ -1,7 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { QuizAttemptController } from './quize-attempt.controller';
 
-
 describe('QuizAttemptController', () => {
   let controller: QuizAttemptController;
 

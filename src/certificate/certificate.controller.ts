@@ -14,7 +14,8 @@ export class CertificateController {
   async getMyCertificates(
     @GetUser('id') userId: string,
   ): Promise<{ success: true; data: CertificateResponseDto[] }> {
-    const certificates = await this.certificateService.getUserCertificates(userId);
+    const certificates =
+      await this.certificateService.getUserCertificates(userId);
     return {
       success: true,
       data: certificates,
@@ -27,7 +28,10 @@ export class CertificateController {
     @Param('enrollmentId') enrollmentId: string,
     @GetUser('id') userId: string,
   ): Promise<{ success: true; data: CertificateResponseDto }> {
-    const certificate = await this.certificateService.generateCertificate(enrollmentId, userId);
+    const certificate = await this.certificateService.generateCertificate(
+      enrollmentId,
+      userId,
+    );
     return {
       success: true,
       data: certificate,
@@ -38,7 +42,8 @@ export class CertificateController {
   async verifyCertificate(
     @Param('certificateId') certificateId: string,
   ): Promise<{ success: true; data: CertificateResponseDto }> {
-    const certificate = await this.certificateService.verifyCertificate(certificateId);
+    const certificate =
+      await this.certificateService.verifyCertificate(certificateId);
     return {
       success: true,
       data: certificate,

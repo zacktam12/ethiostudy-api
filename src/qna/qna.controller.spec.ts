@@ -12,7 +12,7 @@ describe('QnaController', () => {
         {
           provide: QnaService,
           useValue: {},
-        }
+        },
       ],
     }).compile();
 

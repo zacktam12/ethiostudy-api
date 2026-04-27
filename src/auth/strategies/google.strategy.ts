@@ -10,7 +10,9 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     const clientSecret = config.get<string>('GOOGLE_CLIENT_SECRET');
 
     if (!clientID || !clientSecret) {
-      throw new Error('Missing Google OAuth configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set');
+      throw new Error(
+        'Missing Google OAuth configuration: GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set',
+      );
     }
 
     super({
@@ -33,7 +35,10 @@ export class GoogleStrategy extends PassportStrategy(Strategy, 'google') {
     const email = emails?.[0]?.value;
 
     if (!email) {
-      return done(new Error('No email found in Google profile for authentication'), false);
+      return done(
+        new Error('No email found in Google profile for authentication'),
+        false,
+      );
     }
 
     const user = {

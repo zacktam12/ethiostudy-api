@@ -11,6 +11,12 @@ import { NotificationsModule } from '../notifications/notifications.module';
 @Module({
   imports: [JwtModule.register({}), NotificationsModule],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, RefreshTokenStrategy, TwoFactorService, GoogleStrategy],
+  providers: [
+    AuthService,
+    JwtStrategy,
+    RefreshTokenStrategy,
+    TwoFactorService,
+    GoogleStrategy,
+  ],
 })
 export class AuthModule {}

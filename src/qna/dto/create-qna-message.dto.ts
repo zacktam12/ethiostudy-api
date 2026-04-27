@@ -7,7 +7,10 @@ export class CreateQNAMessageDto {
   @IsNotEmpty()
   title: string;
 
-  @ApiProperty({ example: 'I am confused about when to use client vs server components in layouts.' })
+  @ApiProperty({
+    example:
+      'I am confused about when to use client vs server components in layouts.',
+  })
   @IsString()
   @IsNotEmpty()
   content: string;

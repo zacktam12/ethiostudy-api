@@ -31,7 +31,6 @@ import { UserRole } from 'generated/prisma/enums';
 import { GetUser } from 'src/auth/decorators/get-user.decorators';
 import { AddQuestionsDto } from './dto/add-question.dto';
 
-
 @ApiTags('Quizzes')
 @ApiBearerAuth()
 @Controller('quizzes')
@@ -141,8 +140,7 @@ export class QuizController {
     };
   }
 
-
-   // GET QUIZ
+  // GET QUIZ
   @UseGuards(JwtGuard)
   @Get(':id')
   getQuiz(@Param('id') id: string, @GetUser('id') userId: string) {
@@ -157,11 +155,7 @@ export class QuizController {
     @Body() dto: AddQuestionsDto,
     @GetUser('id') userId: string,
   ) {
-    return this.quizService.addQuestionsToQuiz(
-      id,
-      dto.questions,
-      userId,
-    );
+    return this.quizService.addQuestionsToQuiz(id, dto.questions, userId);
   }
 
   // DELETE QUIZ

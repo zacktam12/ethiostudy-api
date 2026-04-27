@@ -29,28 +29,21 @@ export class EnrollmentController {
     return this.enrollmentService.enroll(courseId, userId);
   }
 
-   @Get('enrollments/:enrollmentId/progress')
+  @Get('enrollments/:enrollmentId/progress')
   @UseGuards(JwtGuard)
   async getEnrollmentProgress(
     @Param('enrollmentId') enrollmentId: string,
     @GetUser('id') userId: string,
   ) {
-    return this.enrollmentService.getEnrollmentProgress(
-      enrollmentId,
-      userId,
-    );
+    return this.enrollmentService.getEnrollmentProgress(enrollmentId, userId);
   }
 
-
-    @Get('enrollments')
+  @Get('enrollments')
   @UseGuards(JwtGuard)
   async listEnrollments(
     @Query() query: ListEnrollmentsDto,
     @GetUser('id') userId: string,
   ) {
-    return this.enrollmentService.listEnrollments(
-      userId,
-      query,
-    );
+    return this.enrollmentService.listEnrollments(userId, query);
   }
 }

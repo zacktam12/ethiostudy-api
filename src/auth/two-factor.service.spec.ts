@@ -8,11 +8,13 @@ import * as speakeasy from 'speakeasy';
 
 // Mock speakeasy
 jest.mock('speakeasy');
-const mockedSpeakeasy = speakeasy as jest.Mocked<typeof speakeasy>;
+const mockedSpeakeasy = speakeasy;
 
 // Mock QRCode
 jest.mock('qrcode', () => ({
-  toDataURL: jest.fn().mockResolvedValue('data:image/png;base64,mocked-qr-code'),
+  toDataURL: jest
+    .fn()
+    .mockResolvedValue('data:image/png;base64,mocked-qr-code'),
 }));
 
 describe('TwoFactorService', () => {
@@ -69,12 +71,16 @@ describe('TwoFactorService', () => {
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
-      mockPrisma.user.update.mockResolvedValue({ ...mockUser, twoFactorSecret: 'SECRET' });
+      mockPrisma.user.update.mockResolvedValue({
+        ...mockUser,
+        twoFactorSecret: 'SECRET',
+      });
 
       // Mock speakeasy.generateSecret
       mockedSpeakeasy.generateSecret.mockReturnValue({
         base32: 'JBSWY3DPEHPK3PXP',
-        otpauth_url: 'otpauth://totp/EthioStudy:test@example.com?secret=JBSWY3DPEHPK3PXP',
+        otpauth_url:
+          'otpauth://totp/EthioStudy:test@example.com?secret=JBSWY3DPEHPK3PXP',
       } as any);
 
       const result = await service.setup2FA(userId);
@@ -88,7 +94,9 @@ describe('TwoFactorService', () => {
     it('should throw UnauthorizedException if user not found', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.setup2FA('invalid_id')).rejects.toThrow(UnauthorizedException);
+      await expect(service.setup2FA('invalid_id')).rejects.toThrow(
+        UnauthorizedException,
+      );
     });
   });
 
@@ -103,7 +111,10 @@ describe('TwoFactorService', () => {
       };
 
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
-      mockPrisma.user.update.mockResolvedValue({ ...mockUser, isTwoFactorEnabled: true });
+      mockPrisma.user.update.mockResolvedValue({
+        ...mockUser,
+        isTwoFactorEnabled: true,
+      });
 
       // Mock TOTP verification
       mockedSpeakeasy.totp.verify.mockReturnValue(true);
@@ -125,7 +136,9 @@ describe('TwoFactorService', () => {
         twoFactorSecret: null,
       });
 
-      await expect(service.enable2FA('user_1', '123456')).rejects.toThrow(BadRequestException);
+      await expect(service.enable2FA('user_1', '123456')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should throw BadRequestException for invalid TOTP code', async () => {
@@ -137,7 +150,9 @@ describe('TwoFactorService', () => {
       mockPrisma.user.findUnique.mockResolvedValue(mockUser);
       mockedSpeakeasy.totp.verify.mockReturnValue(false);
 
-      await expect(service.enable2FA('user_1', '000000')).rejects.toThrow(BadRequestException);
+      await expect(service.enable2FA('user_1', '000000')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -173,7 +188,9 @@ describe('TwoFactorService', () => {
         isTwoFactorEnabled: false,
       });
 
-      await expect(service.disable2FA('user_1', '123456')).rejects.toThrow(BadRequestException);
+      await expect(service.disable2FA('user_1', '123456')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 
@@ -206,9 +223,9 @@ describe('TwoFactorService', () => {
     it('should throw UnauthorizedException if user not found', async () => {
       mockPrisma.user.findUnique.mockResolvedValue(null);
 
-      await expect(service.verify2FALogin('invalid_id', '123456')).rejects.toThrow(
-        UnauthorizedException,
-      );
+      await expect(
+        service.verify2FALogin('invalid_id', '123456'),
+      ).rejects.toThrow(UnauthorizedException);
     });
 
     it('should throw BadRequestException if 2FA not enabled', async () => {
@@ -217,7 +234,9 @@ describe('TwoFactorService', () => {
         isTwoFactorEnabled: false,
       });
 
-      await expect(service.verify2FALogin('user_1', '123456')).rejects.toThrow(BadRequestException);
+      await expect(service.verify2FALogin('user_1', '123456')).rejects.toThrow(
+        BadRequestException,
+      );
     });
 
     it('should throw BadRequestException for invalid TOTP code', async () => {
@@ -228,7 +247,9 @@ describe('TwoFactorService', () => {
       });
       mockedSpeakeasy.totp.verify.mockReturnValue(false);
 
-      await expect(service.verify2FALogin('user_1', '000000')).rejects.toThrow(BadRequestException);
+      await expect(service.verify2FALogin('user_1', '000000')).rejects.toThrow(
+        BadRequestException,
+      );
     });
   });
 

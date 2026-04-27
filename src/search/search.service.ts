@@ -3,19 +3,12 @@ import { PrismaService } from '../prisma/prisma.service';
 import { SearchCourseDto } from './dto/search-course.dto';
 import { CourseStatus } from 'generated/prisma/client';
 
-
 @Injectable()
 export class SearchService {
   constructor(private prisma: PrismaService) {}
 
   async searchCourses(dto: SearchCourseDto) {
-    const {
-      q,
-      category,
-      educationalLevel,
-      page = 1,
-      limit = 10,
-    } = dto;
+    const { q, category, educationalLevel, page = 1, limit = 10 } = dto;
 
     const skip = (page - 1) * limit;
 
@@ -33,7 +26,9 @@ export class SearchService {
               teacher: {
                 user: {
                   OR: [
-                    { firstName: { contains: searchTerm, mode: 'insensitive' } },
+                    {
+                      firstName: { contains: searchTerm, mode: 'insensitive' },
+                    },
                     { lastName: { contains: searchTerm, mode: 'insensitive' } },
                   ],
                 },
@@ -134,9 +129,8 @@ export class SearchService {
         results,
         facets: {
           categories: categories.map((cat) => {
-            const count = categoryFacets.find(
-              (c) => c.categoryId === cat.id,
-            )?._count.categoryId;
+            const count = categoryFacets.find((c) => c.categoryId === cat.id)
+              ?._count.categoryId;
 
             return {
               name: cat.name,

@@ -151,8 +151,15 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        otpauthUrl: { type: 'string', example: 'otpauth://totp/MyApp:email@example.com?secret=JBSWY3DPEHPK3PXP&issuer=MyApp' },
-        qrCodeDataUrl: { type: 'string', example: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...' },
+        otpauthUrl: {
+          type: 'string',
+          example:
+            'otpauth://totp/MyApp:email@example.com?secret=JBSWY3DPEHPK3PXP&issuer=MyApp',
+        },
+        qrCodeDataUrl: {
+          type: 'string',
+          example: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...',
+        },
         secret: { type: 'string', example: 'JBSWY3DPEHPK3PXP' },
       },
     },
@@ -172,7 +179,10 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        message: { type: 'string', example: 'Two-factor authentication enabled successfully.' },
+        message: {
+          type: 'string',
+          example: 'Two-factor authentication enabled successfully.',
+        },
       },
     },
   })
@@ -201,9 +211,12 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        message: { type: 'string', example: 'Two-factor authentication disabled successfully.' },
-      }
-    }
+        message: {
+          type: 'string',
+          example: 'Two-factor authentication disabled successfully.',
+        },
+      },
+    },
   })
   @ApiResponse({
     status: 400,
@@ -237,8 +250,8 @@ export class AuthController {
             tokens: { type: 'object' },
           },
         },
-      }
-    }
+      },
+    },
   })
   @ApiResponse({
     status: 400,
@@ -265,7 +278,10 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        message: { type: 'string', example: 'Password reset link has been sent via email.' },
+        message: {
+          type: 'string',
+          example: 'Password reset link has been sent via email.',
+        },
       },
     },
   })

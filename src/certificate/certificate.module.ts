@@ -5,6 +5,6 @@ import { CertificateService } from './certificate.service';
 @Module({
   controllers: [CertificateController],
   providers: [CertificateService],
-  exports: [CertificateService]
+  exports: [CertificateService],
 })
 export class CertificateModule {}

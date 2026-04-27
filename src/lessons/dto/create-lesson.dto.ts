@@ -24,18 +24,16 @@ export class CreateLessonDto {
   @IsOptional()
   @IsInt()
   @Min(1)
-   @Type(() => Number)
+  @Type(() => Number)
   duration?: number;
 
   @IsInt()
   @Min(1)
-   @Type(() => Number)
+  @Type(() => Number)
   order: number;
 
   @IsOptional()
   @IsBoolean()
-     @Type(() => Boolean)
+  @Type(() => Boolean)
   isFree?: boolean;
-
-
 }

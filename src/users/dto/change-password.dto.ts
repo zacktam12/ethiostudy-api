@@ -1,9 +1,4 @@
-import {
-  IsString,
-  IsNotEmpty,
-  MinLength,
-  Matches,
-} from 'class-validator';
+import { IsString, IsNotEmpty, MinLength, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class ChangePasswordDto {
@@ -23,13 +18,10 @@ export class ChangePasswordDto {
   @IsString()
   @IsNotEmpty({ message: 'New password is required' })
   @MinLength(6, { message: 'New password must be at least 6 characters long' })
-  @Matches(
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/,
-    {
-      message:
-        'New password must include an uppercase letter, a number, and a special character',
-    },
-  )
+  @Matches(/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/, {
+    message:
+      'New password must include an uppercase letter, a number, and a special character',
+  })
   newPassword: string;
 
   @ApiProperty({

@@ -147,13 +147,18 @@ export class AdminController {
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Get a single teacher verification by ID' })
   @ApiParam({ name: 'verificationId', description: 'Teacher verification ID' })
-  @ApiResponse({ status: 200, description: 'Verification details retrieved successfully', type: AdminVerificationDetailDto })
+  @ApiResponse({
+    status: 200,
+    description: 'Verification details retrieved successfully',
+    type: AdminVerificationDetailDto,
+  })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   @ApiResponse({ status: 404, description: 'Verification not found' })
-  async getVerificationById(
-    @Param('verificationId') verificationId: string,
-  ) {
+  async getVerificationById(@Param('verificationId') verificationId: string) {
     const result = await this.adminService.getVerificationById(verificationId);
 
     return {
@@ -371,11 +376,21 @@ export class AdminController {
   @ApiOperation({ summary: 'Approve a course pending review' })
   @ApiParam({ name: 'courseId', description: 'Course ID to approve' })
   @ApiBody({ description: 'Admin notes for approval', type: AdminNotesDto })
-  @ApiResponse({ status: 200, description: 'Course approved successfully', type: AdminCourseActionResponseDto })
-  @ApiResponse({ status: 400, description: 'Bad Request - Course is not pending review' })
+  @ApiResponse({
+    status: 200,
+    description: 'Course approved successfully',
+    type: AdminCourseActionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Course is not pending review',
+  })
   @ApiResponse({ status: 404, description: 'Course not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async approveCourse(
     @Param('courseId') courseId: string,
     @Body() body: AdminNotesDto,
@@ -399,11 +414,21 @@ export class AdminController {
   @ApiOperation({ summary: 'Reject a course pending review' })
   @ApiParam({ name: 'courseId', description: 'Course ID to reject' })
   @ApiBody({ description: 'Admin notes for rejection', type: AdminNotesDto })
-  @ApiResponse({ status: 200, description: 'Course rejected successfully', type: AdminCourseActionResponseDto })
-  @ApiResponse({ status: 400, description: 'Bad Request - Course is not pending review' })
+  @ApiResponse({
+    status: 200,
+    description: 'Course rejected successfully',
+    type: AdminCourseActionResponseDto,
+  })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - Course is not pending review',
+  })
   @ApiResponse({ status: 404, description: 'Course not found' })
   @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 403, description: 'Forbidden - Admin access required' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
   async rejectCourse(
     @Param('courseId') courseId: string,
     @Body() body: AdminNotesDto,
