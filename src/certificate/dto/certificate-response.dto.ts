@@ -4,5 +4,5 @@ export class CertificateResponseDto {
   studentName: string;
   courseName: string;
   completionDate: string;
-  certificateUrl: string;
+  certificateUrl: string | null;
 }

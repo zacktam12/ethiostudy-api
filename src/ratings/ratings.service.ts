@@ -11,6 +11,7 @@ import { CreateRatingDto } from './dto/create-rating.dto';
 import { GetRatingsDto, SortRating } from './dto/get-ratings.dto';
 import { UpdateRatingDto } from './dto/update-rating.dto';
 import { NotificationsService } from 'src/notifications/notifications.service';
+import { FileService } from '../file/file.service';
 
 @Injectable()
 export class RatingsService {
@@ -18,6 +19,7 @@ export class RatingsService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
+    private readonly fileService: FileService,
   ) {}
 
   async getMyRating(userId: string, courseId: string) {
@@ -199,7 +201,7 @@ export class RatingsService {
         createdAt: rating.createdAt,
         student: {
           name: `${rating.student.firstName} ${rating.student.lastName}`,
-          avatarUrl: rating.student.avatarUrl,
+          avatarUrl: this.fileService.resolveUrl(rating.student.avatarUrl),
         },
       })),
       pagination: {

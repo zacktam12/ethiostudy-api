@@ -10,6 +10,7 @@ import { randomUUID } from 'crypto';
 import { ProgressStatus } from 'generated/prisma/enums';
 import { ListEnrollmentsDto } from './dto/list-enrollments.dto';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FileService } from '../file/file.service';
 
 @Injectable()
 export class EnrollmentService {
@@ -18,6 +19,7 @@ export class EnrollmentService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
+    private readonly fileService: FileService,
   ) {}
 
   async enroll(courseId: string, userId: string) {
@@ -293,7 +295,7 @@ export class EnrollmentService {
       course: {
         id: enrollment.course.id,
         title: enrollment.course.title,
-        thumbnailUrl: enrollment.course.thumbnailUrl,
+        thumbnailUrl: this.fileService.resolveUrl(enrollment.course.thumbnailUrl),
         teacher: {
           name: enrollment.course.teacher?.user
             ? `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`

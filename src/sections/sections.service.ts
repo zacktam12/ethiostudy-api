@@ -8,10 +8,11 @@ import { CreateSectionDto } from './dto/create-section.dto';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { ReorderSectionsDto } from './dto/reorder-section.dto';
 import { ReorderLessonsDto } from 'src/lessons/dto/lesson-reorder.dto';
+import { FileService } from 'src/file/file.service';
 
 @Injectable()
 export class SectionsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private readonly fileService: FileService) {}
 
   async validateCourseOwnership(courseId: string, userId: string) {
     const course = await this.prisma.course.findUnique({
@@ -97,7 +98,14 @@ export class SectionsService {
   async delete(id: string, userId: string) {
     const section = await this.prisma.section.findUnique({
       where: { id },
-      include: { course: true },
+      include: { 
+        course: true,
+        lessons: {
+          include: {
+            resources: true,
+          },
+        },
+      },
     });
 
     if (!section) throw new NotFoundException('Section not found');
@@ -115,6 +123,69 @@ export class SectionsService {
 
     if (section.course.teacherId !== teacher.id) {
       throw new ForbiddenException('Not allowed');
+    }
+
+    // Delete all lessons in the section (including resources and progress)
+    for (const lesson of section.lessons) {
+      // Delete video file
+      if (lesson.videoUrl) {
+        await this.fileService.deleteFile(lesson.videoUrl);
+      }
+
+      // Delete resource files
+      for (const resource of lesson.resources) {
+        if (resource.fileUrl) {
+          await this.fileService.deleteFile(resource.fileUrl);
+        }
+      }
+
+      // Delete lesson resources
+      await this.prisma.lessonResource.deleteMany({
+        where: { lessonId: lesson.id },
+      });
+
+      // Delete lesson progress
+      await this.prisma.lessonProgress.deleteMany({
+        where: { lessonId: lesson.id },
+      });
+
+      // Delete the lesson
+      await this.prisma.lesson.delete({
+        where: { id: lesson.id },
+      });
+    }
+
+    // Get all quizzes in this section
+    const quizzes = await this.prisma.quiz.findMany({
+      where: { sectionId: id },
+    });
+
+    // Delete quizzes and their related data
+    for (const quiz of quizzes) {
+      // Delete student answers for all questions in this quiz
+      await this.prisma.studentAnswer.deleteMany({
+        where: { question: { quizId: quiz.id } },
+      });
+
+      // Delete choices for all questions in this quiz
+      await this.prisma.choice.deleteMany({
+        where: { question: { quizId: quiz.id } },
+      });
+
+      // Delete all questions for this quiz
+      await this.prisma.question.deleteMany({
+        where: { quizId: quiz.id },
+      });
+
+      // Delete quiz attempts
+      await this.prisma.quizAttempt.deleteMany({
+        where: { quizId: quiz.id },
+      });
+
+      // Delete the quiz
+      await this.prisma.quiz.delete({
+        where: { id: quiz.id },
+      });
     }
 
     await this.prisma.section.delete({
@@ -190,10 +261,23 @@ export class SectionsService {
       throw new NotFoundException('Course not found');
     }
 
+    // Resolve videoUrl for each lesson
+    const sectionsWithResolvedUrls = course.sections.map((section) => ({
+      ...section,
+      lessons: section.lessons.map((lesson) => ({
+        ...lesson,
+        videoUrl: this.fileService.resolveUrl(lesson.videoUrl),
+        resources: lesson.resources.map((r) => ({
+          ...r,
+          fileUrl: r.fileType === 'link' ? r.fileUrl : this.fileService.resolveUrl(r.fileUrl),
+        })),
+      })),
+    }));
+
     return {
       courseId: course.id,
       courseTitle: course.title,
-      sections: course.sections,
+      sections: sectionsWithResolvedUrls,
     };
   }
 

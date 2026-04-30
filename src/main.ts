@@ -35,7 +35,12 @@ async function bootstrap() {
     }),
   );
 
-  app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
+  // Only serve local uploads directory when using local storage
+  // In R2 mode, files are served directly from Cloudflare R2 public URL
+  const storageType = process.env.STORAGE_TYPE || 'local';
+  if (storageType === 'local') {
+    app.use('/uploads', express.static(join(process.cwd(), 'uploads')));
+  }
   await app.listen(process.env.PORT ?? 3002);
 }
 bootstrap();

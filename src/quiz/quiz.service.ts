@@ -69,12 +69,24 @@ export class QuizService {
     if (existingQuiz) {
       // If a quiz already exists, we will delete it and its questions/choices
       // to allow the teacher to override it with the newly generated one.
+      
+      // First delete student answers for all questions in this quiz
+      await this.prisma.studentAnswer.deleteMany({
+        where: { question: { quizId: existingQuiz.id } },
+      });
+      
       await this.prisma.choice.deleteMany({
         where: { question: { quizId: existingQuiz.id } },
       });
       await this.prisma.question.deleteMany({
         where: { quizId: existingQuiz.id },
       });
+      
+      // Delete quiz attempts
+      await this.prisma.quizAttempt.deleteMany({
+        where: { quizId: existingQuiz.id },
+      });
+      
       await this.prisma.quiz.delete({
         where: { id: existingQuiz.id },
       });
@@ -730,6 +742,16 @@ export class QuizService {
     }
 
     await this.prisma.$transaction(async (tx) => {
+      // Delete student answers first
+      await tx.studentAnswer.deleteMany({
+        where: { question: { quizId } },
+      });
+
+      // Delete quiz attempts
+      await tx.quizAttempt.deleteMany({
+        where: { quizId },
+      });
+
       await tx.choice.deleteMany({
         where: { question: { quizId } },
       });

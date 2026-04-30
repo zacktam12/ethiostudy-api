@@ -4,13 +4,12 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common';
-import * as fs from 'fs';
-import * as path from 'path';
-import { randomUUID } from 'crypto';
 import slugify from 'slugify';
 
 import 'multer';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { FileService } from 'src/file/file.service';
+import { FileType } from 'src/file/multer.config';
 import { CreateCourseDto } from './dto/create-course.dto';
 import { UpdateCourseDto } from './dto/update-course.dto';
 import { GetCoursesDto, SortOption } from './dto/get-courses.dto';
@@ -19,7 +18,10 @@ import { Prisma } from '../../generated/prisma/client';
 
 @Injectable()
 export class CoursesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fileService: FileService,
+  ) {}
 
   async createCourse(
     userId: string,
@@ -74,54 +76,16 @@ export class CoursesService {
       include: { teacher: { include: { user: true } } },
     });
 
-    // Save files to /uploads/courses/{courseId}/
-
-    const courseUploadDir = path.join(
-      process.cwd(),
-      'uploads',
-      'courses',
-      course.id,
-    );
-
-    if (!fs.existsSync(courseUploadDir))
-      fs.mkdirSync(courseUploadDir, { recursive: true });
-
-    const saveFile = (
-      file: Express.Multer.File,
-      folder: string,
-      allowedTypes: string[],
-    ) => {
-      // Check MIME type
-      if (!allowedTypes.includes(file.mimetype)) {
-        throw new BadRequestException(
-          `Invalid file type. Allowed types: ${allowedTypes.join(', ')}`,
-        );
-      }
-
-      const ext = path.extname(file.originalname);
-      const fileName = `${randomUUID()}${ext}`;
-      const filePath = path.join(folder, fileName);
-      fs.writeFileSync(filePath, file.buffer);
-      return `/uploads/courses/${course.id}/${fileName}`;
-    };
-
+    // Save files via FileService (local or R2 depending on env)
     let thumbnailUrl: string | null = null;
     let previewVideoUrl: string | null = null;
+
     if (previewVideo) {
-      // Only allow video files
-      previewVideoUrl = saveFile(previewVideo, courseUploadDir, [
-        'video/mp4',
-        'video/quicktime', // .mov
-        'video/webm',
-      ]);
+      previewVideoUrl = await this.fileService.uploadFile(previewVideo, FileType.COURSE);
     }
 
     if (thumbnail) {
-      thumbnailUrl = saveFile(thumbnail, courseUploadDir, [
-        'image/jpeg',
-        'image/png',
-        'image/webp',
-      ]);
+      thumbnailUrl = await this.fileService.uploadFile(thumbnail, FileType.COURSE);
     }
 
     // Update course with file URLs
@@ -333,11 +297,14 @@ export class CoursesService {
         title: lesson.title,
         description: lesson.description,
         duration: lesson.duration,
-        videoUrl: lesson.videoUrl,
+        videoUrl: this.fileService.resolveUrl(lesson.videoUrl),
         article: lesson.article,
         isPreview: lesson.isFree,
         order: lesson.order,
-        resources: lesson.resources,
+        resources: lesson.resources.map((r) => ({
+          ...r,
+          fileUrl: r.fileType === 'link' ? r.fileUrl : this.fileService.resolveUrl(r.fileUrl),
+        })),
       }));
 
       return {
@@ -395,15 +362,15 @@ export class CoursesService {
         gradeLevel: course.gradeLevel,
         requirements: course.requirements,
         learningOutcomes: course.learningOutcomes,
-        thumbnailUrl: course.thumbnailUrl,
-        previewVideoUrl: course.previewVideoUrl,
+        thumbnailUrl: this.fileService.resolveUrl(course.thumbnailUrl),
+        previewVideoUrl: this.fileService.resolveUrl(course.previewVideoUrl),
         status: course.status,
         publishedAt: course.publishedAt,
 
         teacher: {
           id: course.teacher.id,
           name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
-          avatarUrl: course.teacher.user.avatarUrl,
+          avatarUrl: this.fileService.resolveUrl(course.teacher.user.avatarUrl),
           headline: course.teacher.headline,
           bio: course.teacher.bio,
           totalStudents,
@@ -470,52 +437,17 @@ export class CoursesService {
       }
     }
 
-    // 5. Handle File Uploads
-    const courseUploadDir = path.join(
-      process.cwd(),
-      'uploads',
-      'courses',
-      course.id,
-    );
-    if (!fs.existsSync(courseUploadDir))
-      fs.mkdirSync(courseUploadDir, { recursive: true });
-
-    const saveFile = (file: Express.Multer.File) => {
-      const ext = path.extname(file.originalname);
-      const fileName = `${randomUUID()}${ext}`;
-      const filePath = path.join(courseUploadDir, fileName);
-      fs.writeFileSync(filePath, file.buffer);
-      return `/uploads/courses/${course.id}/${fileName}`;
-    };
-
-    const deleteFile = (fileUrl: string) => {
-      const relativePath = fileUrl.replace('/uploads/courses/', '');
-      const fullPath = path.join(
-        process.cwd(),
-        'uploads',
-        'courses',
-        relativePath,
-      );
-
-      if (fs.existsSync(fullPath)) {
-        try {
-          fs.unlinkSync(fullPath);
-        } catch (e) {
-          console.error(`Failed to delete file: ${fullPath}`, e);
-        }
-      }
-    };
-
+    // 5. Handle File Uploads via FileService
     let thumbnailUrl = course.thumbnailUrl;
     if (thumbnail) {
-      if (course.thumbnailUrl) deleteFile(course.thumbnailUrl);
-      thumbnailUrl = saveFile(thumbnail);
+      if (course.thumbnailUrl) await this.fileService.deleteFile(course.thumbnailUrl);
+      thumbnailUrl = await this.fileService.uploadFile(thumbnail, FileType.COURSE);
     }
 
     let previewVideoUrl = course.previewVideoUrl;
     if (previewVideo) {
-      if (course.previewVideoUrl) deleteFile(course.previewVideoUrl);
-      previewVideoUrl = saveFile(previewVideo);
+      if (course.previewVideoUrl) await this.fileService.deleteFile(course.previewVideoUrl);
+      previewVideoUrl = await this.fileService.uploadFile(previewVideo, FileType.COURSE);
     }
 
     // 6. Update Database
@@ -540,8 +472,8 @@ export class CoursesService {
         description: updatedCourse.description,
         price: updatedCourse.price,
         status: updatedCourse.status,
-        thumbnailUrl: updatedCourse.thumbnailUrl,
-        previewVideoUrl: updatedCourse.previewVideoUrl,
+        thumbnailUrl: this.fileService.resolveUrl(updatedCourse.thumbnailUrl),
+        previewVideoUrl: this.fileService.resolveUrl(updatedCourse.previewVideoUrl),
         updatedAt: updatedCourse.updatedAt,
         teacher: {
           name: `${updatedCourse.teacher.user.firstName} ${updatedCourse.teacher.user.lastName}`,
@@ -649,7 +581,7 @@ export class CoursesService {
           price: course.price,
           rating: course.totalRating,
           enrollments: course.totalEnrollments,
-          thumbnailUrl: course.thumbnailUrl,
+          thumbnailUrl: this.fileService.resolveUrl(course.thumbnailUrl),
           teacher: {
             name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`,
             headline: course.teacher.headline,

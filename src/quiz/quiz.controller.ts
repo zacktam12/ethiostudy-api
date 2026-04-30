@@ -12,6 +12,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { getMulterOptions, FileType } from '../file/multer.config';
 import {
   ApiBearerAuth,
   ApiConsumes,
@@ -40,7 +41,7 @@ export class QuizController {
   @Post('generate')
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', getMulterOptions(FileType.DOCUMENT)))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({
     summary:
@@ -70,7 +71,7 @@ export class QuizController {
   @Post()
   @UseGuards(JwtGuard, RolesGuard)
   @Roles(UserRole.TEACHER)
-  @UseInterceptors(FileInterceptor('file'))
+  @UseInterceptors(FileInterceptor('file', getMulterOptions(FileType.DOCUMENT)))
   @ApiConsumes('multipart/form-data', 'application/json')
   @ApiOperation({ summary: 'Create a quiz manually or via bulk upload' })
   @ApiResponse({ status: 201, description: 'Quiz created successfully' })
