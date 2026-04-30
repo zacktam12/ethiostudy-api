@@ -44,13 +44,15 @@ export class FileController {
     return this.handleUpload(file, FileType.AVATAR);
   }
 
-  private handleUpload(file: Express.Multer.File, type: FileType) {
+  private async handleUpload(file: Express.Multer.File, type: FileType) {
     if (!file) {
       throw new BadRequestException(
         'No file uploaded or file rejected by filter (Check file size and type)',
       );
     }
-    const url = this.fileService.getFileUrl(file.filename, type);
+
+    const key = await this.fileService.uploadFile(file, type);
+    const url = this.fileService.resolveUrl(key!);
     return { success: true, fileUrl: url };
   }
 
@@ -60,17 +62,25 @@ export class FileController {
     @Param('filename') filename: string,
     @Res() res: Response,
   ) {
-    const filePath = `/uploads/${type}/${filename}`;
-    const fullPath = path.join(process.cwd(), filePath);
-    if (!fs.existsSync(fullPath)) throw new NotFoundException('File not found');
+    const key = this.fileService.getFileKey(filename, type);
+    const url = this.fileService.resolveUrl(key!);
+    if (!url) throw new NotFoundException('File not found');
 
-    // Set correct MIME type
-    const mimeTypes = {
-      images: 'image/jpeg',
-      videos: 'video/mp4',
-      documents: 'application/pdf',
-    };
-    res.setHeader('Content-Type', mimeTypes[type]);
-    res.sendFile(fullPath);
+    // If URL starts with /uploads/ it's local — serve from disk
+    if (url.startsWith('/uploads/')) {
+      const fullPath = path.join(process.cwd(), url);
+      if (!fs.existsSync(fullPath)) throw new NotFoundException('File not found');
+
+      const mimeTypes = {
+        images: 'image/jpeg',
+        videos: 'video/mp4',
+        documents: 'application/pdf',
+      };
+      res.setHeader('Content-Type', mimeTypes[type]);
+      return res.sendFile(fullPath);
+    }
+
+    // R2 URL — redirect to the public URL
+    return res.redirect(url);
   }
 }

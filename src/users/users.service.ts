@@ -8,17 +8,19 @@ import { PrismaService } from '../prisma/prisma.service';
 import { UpdateProfileDto } from './dto/update-users-profile.dto';
 import { ChangePasswordDto } from './dto/change-password.dto';
 
-import * as fs from 'fs';
-import * as path from 'path';
 import 'multer';
-import { randomUUID } from 'crypto';
 import * as argon from 'argon2';
+import { FileService } from '../file/file.service';
+import { FileType } from '../file/multer.config';
 
 const MAX_AVATAR_SIZE = 5 * 1024 * 1024; // 5MB
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly fileService: FileService,
+  ) {}
 
   async getMe(userId: string) {
     const user = await this.prisma.user.findUnique({
@@ -46,6 +48,7 @@ export class UsersService {
       success: true,
       data: {
         ...userWithoutSecrets,
+        avatarUrl: this.fileService.resolveUrl(userWithoutSecrets.avatarUrl),
         enrollmentCount: _count.enrollments,
       },
     };
@@ -70,14 +73,10 @@ export class UsersService {
     if (file) {
       // delete old avatar if exists
       if (avatarUrl) {
-        const oldPath = avatarUrl.replace('/uploads/', '');
-        const fullPath = path.join(process.cwd(), 'uploads', oldPath);
-        if (fs.existsSync(fullPath)) {
-          fs.unlinkSync(fullPath);
-        }
+        await this.fileService.deleteFile(avatarUrl);
       }
 
-      avatarUrl = await this.uploadAvatar(file, id);
+      avatarUrl = await this.fileService.uploadFile(file, FileType.AVATAR);
     }
 
     const updatedUser = await this.prisma.user.update({
@@ -103,7 +102,7 @@ export class UsersService {
         firstName: userWithoutSecrets.firstName,
         lastName: userWithoutSecrets.lastName,
         phoneNumber: userWithoutSecrets.phoneNumber,
-        avatarUrl: userWithoutSecrets.avatarUrl,
+        avatarUrl: this.fileService.resolveUrl(userWithoutSecrets.avatarUrl),
       },
     };
   }
@@ -191,7 +190,7 @@ export class UsersService {
       discountPrice: course.discountPrice,
       rating: course.totalRating,
       enrollments: course.totalEnrollments,
-      thumbnailUrl: course.thumbnailUrl,
+      thumbnailUrl: this.fileService.resolveUrl(course.thumbnailUrl),
       teacher: {
         name: `${course.teacher.user.firstName} ${course.teacher.user.lastName}`.trim(),
         headline: course.teacher.headline || 'Instructor',
@@ -210,15 +209,6 @@ export class UsersService {
         courses,
       },
     };
-  }
-
-  private async uploadAvatar(file: Express.Multer.File, userId: string) {
-    if (!file) {
-      throw new BadRequestException('No file provided');
-    }
-    // File is already saved by diskStorage securely
-    // file.filename contains the UUID filename
-    return `/uploads/avatars/${file.filename}`;
   }
 
   async changePassword(userId: string, dto: ChangePasswordDto) {

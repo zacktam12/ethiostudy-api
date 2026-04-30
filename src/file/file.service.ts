@@ -1,39 +1,57 @@
-import { Injectable } from '@nestjs/common';
-import * as fs from 'fs/promises';
-import { existsSync } from 'fs';
-import * as path from 'path';
+import { Injectable, Inject } from '@nestjs/common';
+import { IStorageProvider } from './storage.interface';
+import { FileType } from './multer.config';
 
 @Injectable()
 export class FileService {
+  constructor(
+    @Inject(IStorageProvider) private readonly storage: IStorageProvider,
+  ) {}
+
   /**
-   * Generates the public accessible URL path.
-   * Ex: /uploads/videos/1234-5678.mp4
+   * Upload a file received via HTTP (multer).
+   * Returns the storage key (e.g. "avatars/xxx.jpg").
    */
-  getFileUrl(fileName: string, type: string): string | null {
-    if (!fileName) return null;
-    return `/uploads/${type}/${fileName}`;
+  async uploadFile(file: Express.Multer.File, type: FileType): Promise<string | null> {
+    if (!file) return null;
+    return this.storage.uploadFile(file, type);
   }
 
   /**
-   * Safely deletes a file from the server asynchronously to avoid blocking the event loop.
-   * @param fileUrl The relative URL stored in the DB (e.g., /uploads/videos/123.mp4)
+   * Upload a raw buffer (e.g. generated PDF certificate).
+   * Returns the storage key (e.g. "certificates/xxx.pdf").
    */
-  async deleteFile(fileUrl: string): Promise<void> {
-    if (!fileUrl) return;
+  async uploadBuffer(
+    buffer: Buffer,
+    fileName: string,
+    type: FileType,
+    contentType: string,
+  ): Promise<string> {
+    return this.storage.uploadBuffer(buffer, fileName, type, contentType);
+  }
 
-    // Clean up path: e.g., /uploads/videos/file.mp4 -> uploads/videos/file.mp4
-    const relativePath = fileUrl.startsWith('/')
-      ? fileUrl.substring(1)
-      : fileUrl;
-    const fullPath = path.join(process.cwd(), relativePath);
+  /**
+   * Build the storage key for a file given its filename and type.
+   */
+  getFileKey(fileName: string, type: FileType): string | null {
+    if (!fileName) return null;
+    return this.storage.getFileKey(fileName, type);
+  }
 
-    try {
-      if (existsSync(fullPath)) {
-        await fs.unlink(fullPath);
-      }
-    } catch (e) {
-      console.error(`[FileService] Failed to delete file at ${fullPath}`, e);
-      // We log but don't throw, to prevent breaking the main transaction
-    }
+  /**
+   * Resolve a storage key (or legacy URL) to a full accessible URL.
+   * Handles backward compatibility with old full-URL records.
+   */
+  resolveUrl(storedPath: string | null): string | null {
+    if (!storedPath) return null;
+    return this.storage.resolveUrl(storedPath);
+  }
+
+  /**
+   * Deletes a file by its storage key.
+   */
+  async deleteFile(key: string): Promise<void> {
+    if (!key) return;
+    return this.storage.deleteFile(key);
   }
 }

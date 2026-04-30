@@ -10,10 +10,15 @@ import PDFDocument from 'pdfkit';
 import { v4 as uuidv4 } from 'uuid';
 import * as QRCode from 'qrcode';
 import { CertificateResponseDto } from './dto/certificate-response.dto';
+import { FileService } from '../file/file.service';
+import { FileType } from '../file/multer.config';
 
 @Injectable()
 export class CertificateService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fileService: FileService,
+  ) {}
 
   async verifyCertificate(
     certificateId: string,
@@ -39,7 +44,7 @@ export class CertificateService {
       completionDate: certificate.enrollment.createdAt
         .toISOString()
         .split('T')[0],
-      certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${certificate.filePath}`,
+      certificateUrl: this.fileService.resolveUrl(certificate.filePath),
     };
   }
 
@@ -70,7 +75,7 @@ export class CertificateService {
       completionDate:
         cert.enrollment.completedAt?.toISOString().split('T')[0] ??
         cert.enrollment.createdAt.toISOString().split('T')[0],
-      certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${cert.filePath}`,
+      certificateUrl: this.fileService.resolveUrl(cert.filePath),
     }));
   }
 
@@ -135,16 +140,12 @@ export class CertificateService {
         courseName: enrollment.course.title,
         completionDate:
           enrollment.completedAt?.toISOString().split('T')[0] ?? '',
-        certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}${enrollment.certificate.filePath}`,
+        certificateUrl: this.fileService.resolveUrl(enrollment.certificate.filePath),
       };
     }
 
     const certificateId = `cert_${uuidv4()}`;
-    const uploadDir = path.join(process.cwd(), 'uploads', 'certificates');
-    fs.mkdirSync(uploadDir, { recursive: true });
-
     const fileName = `${certificateId}.pdf`;
-    const filePath = path.join(uploadDir, fileName);
 
     const teacherName = enrollment.course.teacher?.user
       ? `${enrollment.course.teacher.user.firstName} ${enrollment.course.teacher.user.lastName}`
@@ -159,10 +160,13 @@ export class CertificateService {
     const verificationUrl = `${frontendUrl}/verify/certificate/${certificateId}`;
     const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl);
 
-    await new Promise<void>((resolve, reject) => {
+    // Generate PDF into a buffer instead of writing to disk
+    const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
       const doc = new PDFDocument({ size: 'A4', margin: 0 });
-      const stream = fs.createWriteStream(filePath);
-      doc.pipe(stream);
+      const chunks: Buffer[] = [];
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', (err) => reject(err));
 
       // Light textured background
       doc.rect(0, 0, doc.page.width, doc.page.height).fill('#fdfbf7');
@@ -319,15 +323,21 @@ export class CertificateService {
         .text(`Certificate ID: ${certificateId}`, 60, doc.page.height - 50);
 
       doc.end();
-      stream.on('finish', () => resolve());
-      stream.on('error', (err) => reject(err));
     });
+
+    // Upload PDF buffer via FileService (local or R2)
+    const certificateKey = await this.fileService.uploadBuffer(
+      pdfBuffer,
+      fileName,
+      FileType.CERTIFICATE,
+      'application/pdf',
+    );
 
     await this.prisma.certificate.create({
       data: {
         id: certificateId,
         enrollmentId,
-        filePath: `/uploads/certificates/${fileName}`,
+        filePath: certificateKey,
       },
     });
 
@@ -336,7 +346,7 @@ export class CertificateService {
       studentName,
       courseName: enrollment.course.title,
       completionDate,
-      certificateUrl: `${process.env.APP_URL || 'http://localhost:3002'}/uploads/certificates/${fileName}`,
+      certificateUrl: this.fileService.resolveUrl(certificateKey),
     };
   }
 }

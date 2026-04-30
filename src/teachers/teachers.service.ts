@@ -5,9 +5,9 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import 'multer';
-import * as fs from 'fs';
-import * as path from 'path';
 import { PrismaService } from '../prisma/prisma.service';
+import { FileService } from '../file/file.service';
+import { FileType } from '../file/multer.config';
 import { CreateTeacherApplicationDto } from './dto/create-teacher-application.dto';
 import { GetTeacherCoursesDto } from './dto/get-teacher-courses.dto';
 import { UpdateTeacherProfileDto } from './dto/update-teacher-profile.dto';
@@ -16,7 +16,10 @@ import { PaymentStatus } from '../../generated/prisma/enums';
 
 @Injectable()
 export class TeachersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly fileService: FileService,
+  ) {}
 
   async getTeacherProfile(id: string) {
     const teacherProfile = await this.prisma.teacherProfile.findUnique({
@@ -56,7 +59,7 @@ export class TeachersService {
     const formattedCourses = teacherProfile.courses.map((course) => ({
       id: course.id,
       title: course.title,
-      thumbnail: course.thumbnailUrl || '',
+      thumbnail: this.fileService.resolveUrl(course.thumbnailUrl) || '',
       category: course.category?.name || 'Uncategorized',
       rating: course.totalRating,
       reviewsCount: course.totalReviews,
@@ -74,7 +77,7 @@ export class TeachersService {
         name: `${teacherProfile.user.firstName} ${teacherProfile.user.lastName}`.trim(),
         title: teacherProfile.headline || 'Instructor',
         avatar:
-          teacherProfile.user.avatarUrl ||
+          this.fileService.resolveUrl(teacherProfile.user.avatarUrl) ||
           'https://i.pravatar.cc/150?u=' + teacherProfile.userId,
         bio: teacherProfile.bio || '',
         stats: {
@@ -211,8 +214,9 @@ export class TeachersService {
       );
     }
 
-    // 2. Save File Locally
-    const documentUrl = await this.saveFileLocally(document);
+    // 2. Save File via FileService
+    const documentUrl = await this.fileService.uploadFile(document, FileType.VERIFICATION);
+    if (!documentUrl) throw new BadRequestException('Failed to upload verification document');
 
     // 3. Create Profile and Verification in a transaction
     const result = await this.prisma.$transaction(async (prisma) => {
@@ -247,11 +251,4 @@ export class TeachersService {
     };
   }
 
-  private async saveFileLocally(file: Express.Multer.File): Promise<string> {
-    if (!file) {
-      throw new BadRequestException('Verification document is required');
-    }
-    // File validation and saving to disk happens automatically via Multer config in the controller
-    return `/uploads/verifications/${file.filename}`;
-  }
 }

@@ -1,12 +1,13 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { FileService } from '../file/file.service';
 
 @Injectable()
 export class QnaService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private readonly fileService: FileService) {}
 
   async createQuestion(lessonId: string, data: any, authorId: string) {
-    return this.prisma.lessonQuestion.create({
+    const question = await this.prisma.lessonQuestion.create({
       data: {
         ...data,
         lessonId,
@@ -24,6 +25,7 @@ export class QnaService {
         },
       },
     });
+    return this.resolveQuestionAuthor(question);
   }
 
   async getQuestions(lessonId: string, query: any) {
@@ -89,7 +91,7 @@ export class QnaService {
     const total = await this.prisma.lessonQuestion.count({
       where: whereClause,
     });
-    return { page, limit, total, questions };
+    return { page, limit, total, questions: questions.map((q) => this.resolveQuestionAuthor(q)) };
   }
 
   async toggleQuestionUpvote(questionId: string, userId: string) {
@@ -113,7 +115,7 @@ export class QnaService {
   }
 
   async createAnswer(questionId: string, data: any, authorId: string) {
-    return this.prisma.lessonAnswer.create({
+    const answer = await this.prisma.lessonAnswer.create({
       data: {
         ...data,
         questionId,
@@ -131,6 +133,7 @@ export class QnaService {
         },
       },
     });
+    return this.resolveAnswerAuthor(answer);
   }
 
   async toggleAnswerUpvote(answerId: string, userId: string) {
@@ -151,5 +154,25 @@ export class QnaService {
         upvotes: updatedVoters.length,
       },
     });
+  }
+
+  private resolveQuestionAuthor(question: any) {
+    if (question.author) {
+      question.author.avatarUrl = this.fileService.resolveUrl(question.author.avatarUrl);
+    }
+    if (question.answers) {
+      question.answers = question.answers.map((a: any) => this.resolveAnswerAuthor(a));
+    }
+    return question;
+  }
+
+  private resolveAnswerAuthor(answer: any) {
+    if (answer.author) {
+      answer.author.avatarUrl = this.fileService.resolveUrl(answer.author.avatarUrl);
+    }
+    if (answer.replies) {
+      answer.replies = answer.replies.map((r: any) => this.resolveAnswerAuthor(r));
+    }
+    return answer;
   }
 }

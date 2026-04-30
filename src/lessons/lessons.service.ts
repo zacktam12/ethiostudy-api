@@ -7,9 +7,8 @@ import {
 import { PrismaService } from 'src/prisma/prisma.service';
 import { CreateLessonDto } from './dto/create-lesson.dto';
 import { UpdateLessonDto } from './dto/update-lesson.dto';
-import * as fs from 'fs';
-import * as path from 'path';
-import { randomUUID } from 'crypto';
+import { FileService } from 'src/file/file.service';
+import { FileType } from 'src/file/multer.config';
 import { ReorderLessonsDto } from './dto/lesson-reorder.dto';
 
 const MAX_VIDEO_SIZE = 500 * 1024 * 1024; // 500MB
@@ -27,7 +26,10 @@ const ALLOWED_RESOURCE_TYPES = [
 
 @Injectable()
 export class LessonsService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private readonly fileService: FileService,
+  ) {}
 
   async addLessonResource(
     userId: string,
@@ -56,7 +58,9 @@ export class LessonsService {
       throw new ForbiddenException('Not allowed to add lesson resources');
     }
 
-    const { fileUrl, fileType } = this.uploadResourceFile(file);
+    const fileUrl = await this.fileService.uploadFile(file, FileType.DOCUMENT);
+    if (!fileUrl) throw new BadRequestException('Failed to upload resource file');
+    const fileType = this.mapResourceType(file.mimetype);
 
     const resource = await this.prisma.lessonResource.create({
       data: {
@@ -90,7 +94,10 @@ export class LessonsService {
 
     return {
       success: true,
-      data: resources,
+      data: resources.map((r) => ({
+        ...r,
+        fileUrl: r.fileType === 'link' ? r.fileUrl : this.fileService.resolveUrl(r.fileUrl),
+      })),
     };
   }
 
@@ -170,8 +177,8 @@ export class LessonsService {
       throw new ForbiddenException('Not allowed to delete lesson resources');
     }
 
-    if (resource.fileUrl.startsWith('/uploads/')) {
-      this.deleteFile(resource.fileUrl);
+    if (resource.fileUrl) {
+      await this.fileService.deleteFile(resource.fileUrl);
     }
 
     await this.prisma.lessonResource.delete({
@@ -222,7 +229,7 @@ export class LessonsService {
     let videoUrl: string | null = null;
 
     if (video) {
-      videoUrl = this.uploadVideo(video);
+      videoUrl = await this.fileService.uploadFile(video, FileType.VIDEO);
     }
 
     const lesson = await this.prisma.lesson.create({
@@ -241,7 +248,10 @@ export class LessonsService {
     return {
       success: true,
       message: 'Lesson created successfully',
-      data: lesson,
+      data: {
+        ...lesson,
+        videoUrl: this.fileService.resolveUrl(lesson.videoUrl),
+      },
     };
   }
 
@@ -274,8 +284,8 @@ export class LessonsService {
     let videoUrl = lesson.videoUrl;
 
     if (video) {
-      if (videoUrl) this.deleteFile(videoUrl);
-      videoUrl = this.uploadVideo(video);
+      if (videoUrl) await this.fileService.deleteFile(videoUrl);
+      videoUrl = await this.fileService.uploadFile(video, FileType.VIDEO);
     }
 
     const updated = await this.prisma.lesson.update({
@@ -289,7 +299,10 @@ export class LessonsService {
     return {
       success: true,
       message: 'Lesson updated successfully',
-      data: updated,
+      data: {
+        ...updated,
+        videoUrl: this.fileService.resolveUrl(updated.videoUrl),
+      },
     };
   }
 
@@ -316,16 +329,20 @@ export class LessonsService {
     }
 
     if (lesson.videoUrl) {
-      this.deleteFile(lesson.videoUrl);
+      await this.fileService.deleteFile(lesson.videoUrl);
     }
 
     for (const resource of lesson.resources) {
-      if (resource.fileUrl.startsWith('/uploads/')) {
-        this.deleteFile(resource.fileUrl);
+      if (resource.fileUrl) {
+        await this.fileService.deleteFile(resource.fileUrl);
       }
     }
 
     await this.prisma.lessonResource.deleteMany({
+      where: { lessonId },
+    });
+
+    await this.prisma.lessonProgress.deleteMany({
       where: { lessonId },
     });
 
@@ -340,41 +357,8 @@ export class LessonsService {
   }
 
   // =============================
-  // VIDEO HELPERS
+  // RESOURCE TYPE HELPER
   // =============================
-  private uploadVideo(file: Express.Multer.File) {
-    if (!file) {
-      throw new BadRequestException('No file provided');
-    }
-    return `/uploads/videos/${file.filename}`;
-  }
-
-  private deleteFile(fileUrl: string) {
-    if (!fileUrl) return;
-    const relativePath = fileUrl.startsWith('/')
-      ? fileUrl.substring(1)
-      : fileUrl;
-    const fullPath = path.join(process.cwd(), relativePath);
-
-    if (fs.existsSync(fullPath)) {
-      try {
-        fs.unlinkSync(fullPath);
-      } catch (e) {
-        console.error(`Failed to delete lesson file: ${fullPath}`, e);
-      }
-    }
-  }
-
-  private uploadResourceFile(file: Express.Multer.File) {
-    if (!file) {
-      throw new BadRequestException('No file provided');
-    }
-
-    return {
-      fileUrl: `/uploads/documents/${file.filename}`,
-      fileType: this.mapResourceType(file.mimetype),
-    };
-  }
 
   private mapResourceType(mimeType: string): string {
     if (mimeType === 'application/pdf') return 'pdf';
@@ -401,7 +385,10 @@ export class LessonsService {
     });
 
     if (!lesson) throw new NotFoundException('No lesson found');
-    return lesson;
+    return {
+      ...lesson,
+      videoUrl: this.fileService.resolveUrl(lesson.videoUrl),
+    };
   }
 
   async getAllLessons(sectionId: string) {
@@ -422,7 +409,10 @@ export class LessonsService {
       throw new NotFoundException('Section not found');
     }
 
-    return section.lessons;
+    return section.lessons.map((lesson) => ({
+      ...lesson,
+      videoUrl: this.fileService.resolveUrl(lesson.videoUrl),
+    }));
   }
 
   async reorderLessons(dto: ReorderLessonsDto, userId: string) {

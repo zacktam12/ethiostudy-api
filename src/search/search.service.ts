@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { SearchCourseDto } from './dto/search-course.dto';
 import { CourseStatus } from 'generated/prisma/client';
+import { FileService } from '../file/file.service';
 
 @Injectable()
 export class SearchService {
-  constructor(private prisma: PrismaService) {}
+  constructor(private prisma: PrismaService, private readonly fileService: FileService) {}
 
   async searchCourses(dto: SearchCourseDto) {
     const { q, category, educationalLevel, page = 1, limit = 10 } = dto;
@@ -91,7 +92,7 @@ export class SearchService {
         title: course.title,
         description: course.shortDescription || course.description,
         relevanceScore: Number(relevanceScore.toFixed(2)),
-        thumbnailUrl: course.thumbnailUrl,
+        thumbnailUrl: this.fileService.resolveUrl(course.thumbnailUrl),
         price: course.discountPrice || course.price,
         rating: course.totalRating,
         teacher: {

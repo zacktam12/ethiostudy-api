@@ -15,6 +15,7 @@ import {
   Query,
 } from '@nestjs/common';
 import { FileFieldsInterceptor } from '@nestjs/platform-express';
+import { getMulterOptions, FileType } from '../file/multer.config';
 import {
   ApiBearerAuth,
   ApiOperation,
@@ -71,10 +72,13 @@ export class CoursesController {
     },
   })
   @UseInterceptors(
-    FileFieldsInterceptor([
-      { name: 'thumbnail', maxCount: 1 },
-      { name: 'previewVideo', maxCount: 1 },
-    ]),
+    FileFieldsInterceptor(
+      [
+        { name: 'thumbnail', maxCount: 1 },
+        { name: 'previewVideo', maxCount: 1 },
+      ],
+      getMulterOptions(FileType.COURSE),
+    ),
   )
   async createCourse(
     @GetUser('id') id,
@@ -123,10 +127,13 @@ export class CoursesController {
   @Roles(UserRole.TEACHER)
   @ApiOperation({ summary: 'Update an existing course (Teacher only)' })
   @UseInterceptors(
-    FileFieldsInterceptor([
-      { name: 'thumbnail', maxCount: 1 },
-      { name: 'previewVideo', maxCount: 1 },
-    ]),
+    FileFieldsInterceptor(
+      [
+        { name: 'thumbnail', maxCount: 1 },
+        { name: 'previewVideo', maxCount: 1 },
+      ],
+      getMulterOptions(FileType.COURSE),
+    ),
   )
   async updateCourse(
     @GetUser('id') userId: string,

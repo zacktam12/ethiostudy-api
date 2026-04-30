@@ -9,12 +9,14 @@ import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
 import { UserRole, VerificationStatus } from '../../generated/prisma/client';
 import { CourseStatus } from '../../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FileService } from '../file/file.service';
 
 @Injectable()
 export class AdminService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
+    private readonly fileService: FileService,
   ) {}
 
   async suspendUser(userId: string) {
@@ -97,7 +99,7 @@ export class AdminService {
         id: v.id,
         teacherId: v.teacherId,
         documentType: v.documentType,
-        documentUrl: v.documentUrl,
+        documentUrl: this.fileService.resolveUrl(v.documentUrl),
         status: v.status,
         submittedAt: v.createdAt,
         teacher: {
@@ -133,7 +135,7 @@ export class AdminService {
     return {
       id: verification.id,
       status: verification.status,
-      documentUrl: verification.documentUrl,
+      documentUrl: this.fileService.resolveUrl(verification.documentUrl),
       documentType: verification.documentType,
       adminNotes: verification.adminNotes,
       reviewedAt: verification.reviewedAt,
@@ -150,7 +152,7 @@ export class AdminService {
           firstName: verification.teacher.user.firstName,
           lastName: verification.teacher.user.lastName,
           email: verification.teacher.user.email,
-          avatarUrl: verification.teacher.user.avatarUrl,
+          avatarUrl: this.fileService.resolveUrl(verification.teacher.user.avatarUrl),
         },
       },
     };
