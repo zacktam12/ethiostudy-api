@@ -10,9 +10,12 @@ async function bootstrap() {
 
   app.setGlobalPrefix('api/v1');
 
-  // Enable CORS
+  // Enable CORS — supports comma-separated origins in FRONTEND_URL
+  const frontendUrls = process.env.FRONTEND_URL || 'http://localhost:3000';
+  const allowedOrigins = frontendUrls.split(',').map((url) => url.trim());
+
   app.enableCors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+    origin: allowedOrigins,
     methods: 'GET,HEAD,PUT,PATCH,POST,DELETE',
     credentials: true,
   });
