@@ -134,7 +134,11 @@ export class AuthController {
     const accessToken = result.data.tokens.accessToken;
     const refreshToken = result.data.tokens.refreshToken;
 
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    // Support comma-separated FRONTEND_URL — use first origin for redirect
+    const frontendUrls = (process.env.FRONTEND_URL || 'http://localhost:3000')
+      .split(',')
+      .map((url) => url.trim());
+    const frontendUrl = frontendUrls[0];
     return res.redirect(
       `${frontendUrl}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
     );
