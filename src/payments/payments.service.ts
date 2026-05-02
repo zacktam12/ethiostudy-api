@@ -12,6 +12,7 @@ import { InitializePaymentDto } from './dto/initialize-payment.dto';
 import { PaymentStatus } from '../../generated/prisma/enums';
 import { ConfigService } from '@nestjs/config';
 import * as crypto from 'crypto';
+import { getProductionFrontendUrl } from '../common/utils/frontend-url.util';
 
 import { NotificationsService } from '../notifications/notifications.service';
 
@@ -130,9 +131,7 @@ export class PaymentsService {
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
     // Pick the first non-localhost frontend URL for Chapa return_url
-    const frontendUrls = (this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000')
-      .split(',').map(u => u.trim());
-    let frontendUrl = frontendUrls.find(u => !u.includes('localhost')) || baseUrl;
+    const frontendUrl = getProductionFrontendUrl(this.configService.get<string>('FRONTEND_URL'));
 
     const initializeOptions: InitializeOptions = {
       first_name: user.firstName,
@@ -293,9 +292,7 @@ export class PaymentsService {
     // 4. Initialize Payment with Chapa using the Total Amount
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
-    const frontendUrls = (this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000')
-      .split(',').map(u => u.trim());
-    let frontendUrl = frontendUrls.find(u => !u.includes('localhost')) || baseUrl;
+    const frontendUrl = getProductionFrontendUrl(this.configService.get<string>('FRONTEND_URL'));
 
     try {
       const response = await this.chapaService.initialize({

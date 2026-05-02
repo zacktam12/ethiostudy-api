@@ -3,6 +3,7 @@ import {
   NotFoundException,
   ForbiddenException,
 } from '@nestjs/common';
+import { getProductionFrontendUrl } from '../common/utils/frontend-url.util';
 import { PrismaService } from '../prisma/prisma.service';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -156,7 +157,7 @@ export class CertificateService {
       enrollment.completedAt?.toISOString().split('T')[0] ?? '';
 
     // Generate QR code for verification
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    const frontendUrl = getProductionFrontendUrl(process.env.FRONTEND_URL);
     const verificationUrl = `${frontendUrl}/verify/certificate/${certificateId}`;
     const qrCodeDataUrl = await QRCode.toDataURL(verificationUrl);
 

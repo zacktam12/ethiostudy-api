@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../prisma/prisma.service';
+import { getProductionFrontendUrl } from '../common/utils/frontend-url.util';
 import { NotificationType } from '../../generated/prisma/enums';
 import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
@@ -366,8 +367,7 @@ export class NotificationsService {
     userName: string,
     token: string,
   ): Promise<void> {
-    const frontendUrl =
-      this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const frontendUrl = getProductionFrontendUrl(this.config.get<string>('FRONTEND_URL'));
     const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
 
     const html = `
@@ -436,8 +436,7 @@ export class NotificationsService {
     token: string,
   ): Promise<boolean> {
     try {
-      const frontendUrl =
-        this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+      const frontendUrl = getProductionFrontendUrl(this.config.get<string>('FRONTEND_URL'));
       const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(
         token,
       )}`;
@@ -500,8 +499,7 @@ export class NotificationsService {
 
   private getEmailTemplate(notificationData: NotificationData): string {
     const { title, message, type } = notificationData;
-    const frontendUrl =
-      this.config.get<string>('FRONTEND_URL') || 'http://localhost:3000';
+    const frontendUrl = getProductionFrontendUrl(this.config.get<string>('FRONTEND_URL'));
 
     return `
       <!DOCTYPE html>
