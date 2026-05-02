@@ -148,8 +148,11 @@ export class AuthController {
     } else if (req.headers.referer) {
       try {
         const refererOrigin = new URL(req.headers.referer).origin;
-        const match = allowedOrigins.find((o) => refererOrigin.startsWith(o));
-        if (match) matchedOrigin = match;
+        // Only match http/https origins (skip custom schemes like ethiostudy://)
+        if (refererOrigin.startsWith('http')) {
+          const match = allowedOrigins.find((o) => refererOrigin.startsWith(o));
+          if (match) matchedOrigin = match;
+        }
       } catch {}
     }
 
