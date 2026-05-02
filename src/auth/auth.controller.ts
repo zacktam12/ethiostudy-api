@@ -134,13 +134,22 @@ export class AuthController {
     const accessToken = result.data.tokens.accessToken;
     const refreshToken = result.data.tokens.refreshToken;
 
-    // Support comma-separated FRONTEND_URL — use first origin for redirect
-    const frontendUrls = (process.env.FRONTEND_URL || 'http://localhost:3000')
+    // Get allowed origins from FRONTEND_URL
+    const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
       .split(',')
       .map((url) => url.trim());
-    const frontendUrl = frontendUrls[0];
+
+    // Detect request origin from Referer or Origin header
+    const referer = req.headers.referer || req.headers.origin || '';
+    const refererOrigin = referer ? new URL(referer).origin : '';
+
+    // Find matching allowed origin, or fall back to first one
+    const matchedOrigin = allowedOrigins.find((origin) =>
+      refererOrigin.startsWith(origin),
+    ) || allowedOrigins[0];
+
     return res.redirect(
-      `${frontendUrl}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
+      `${matchedOrigin}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
     );
   }
 
