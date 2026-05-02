@@ -1,4 +1,5 @@
 import { NestFactory } from '@nestjs/core';
+import { getFrontendUrls } from './common/utils/frontend-url.util';
 import { AppModule } from './app.module';
 import { ValidationPipe } from '@nestjs/common';
 import { join } from 'path';
@@ -11,8 +12,7 @@ async function bootstrap() {
   app.setGlobalPrefix('api/v1');
 
   // Enable CORS — supports comma-separated origins in FRONTEND_URL
-  const frontendUrls = process.env.FRONTEND_URL || 'http://localhost:3000';
-  const allowedOrigins = frontendUrls.split(',').map((url) => url.trim());
+  const allowedOrigins = getFrontendUrls(process.env.FRONTEND_URL);
 
   app.enableCors({
     origin: allowedOrigins,

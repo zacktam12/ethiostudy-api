@@ -21,6 +21,8 @@ import {
   ApiExcludeEndpoint,
   ApiQuery,
 } from '@nestjs/swagger';
+import { ConfigService } from '@nestjs/config';
+import { getFrontendUrls, getProductionFrontendUrl } from '../common/utils/frontend-url.util';
 
 import { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
@@ -49,6 +51,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly twoFactorService: TwoFactorService,
+    private readonly config: ConfigService,
   ) {}
 
   @ApiOperation({ summary: 'Register a new user' })
@@ -133,10 +136,36 @@ export class AuthController {
   }
 
   @Get('google')
-  @UseGuards(AuthGuard('google'))
   @ApiExcludeEndpoint()
-  async googleAuth(@Req() req) {
-    // Guards redirects
+  async googleAuth(@Req() req, @Res() res: Response) {
+    const redirect = req.query.redirect as string || '';
+    const allowedOrigins = getFrontendUrls(process.env.FRONTEND_URL);
+
+    // Try redirect param first, then Referer header, then fall back to first origin
+    let matchedOrigin = allowedOrigins[0];
+    if (redirect && allowedOrigins.includes(redirect)) {
+      matchedOrigin = redirect;
+    } else if (req.headers.referer) {
+      try {
+        const refererOrigin = new URL(req.headers.referer).origin;
+        const match = allowedOrigins.find((o) => refererOrigin.startsWith(o));
+        if (match) matchedOrigin = match;
+      } catch {}
+    }
+
+    // Build Google OAuth URL manually with state
+    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
+    const callbackUrl = this.config.get<string>('GOOGLE_CALLBACK_URL') ||
+      'http://localhost:3002/api/v1/auth/google/callback';
+
+    const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    authUrl.searchParams.set('client_id', clientId!);
+    authUrl.searchParams.set('redirect_uri', callbackUrl);
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('scope', 'email profile');
+    authUrl.searchParams.set('state', matchedOrigin);
+
+    return res.redirect(authUrl.toString());
   }
 
   @Get('google/callback')
@@ -148,7 +177,9 @@ export class AuthController {
     const accessToken = result.data.tokens.accessToken;
     const refreshToken = result.data.tokens.refreshToken;
 
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
+    // Read frontend origin from OAuth state parameter (set during /auth/google)
+    const frontendUrl = (req.query.state as string) ||
+      getProductionFrontendUrl(process.env.FRONTEND_URL);
     return res.redirect(
       `${frontendUrl}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
     );
