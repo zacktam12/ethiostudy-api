@@ -129,21 +129,17 @@ export class PaymentsService {
     // 5. Initialize Chapa Payment
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
-    // For development, Chapa might reject 'http://localhost:3000' as a valid URL.
-    // We fallback to `baseUrl` (ngrok) for return_url if frontend URL is localhost.
-    let frontendUrl =
-      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-
-    if (frontendUrl.includes('localhost')) {
-      frontendUrl = baseUrl;
-    }
+    // Pick the first non-localhost frontend URL for Chapa return_url
+    const frontendUrls = (this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000')
+      .split(',').map(u => u.trim());
+    let frontendUrl = frontendUrls.find(u => !u.includes('localhost')) || baseUrl;
 
     const initializeOptions: InitializeOptions = {
       first_name: user.firstName,
       last_name: user.lastName,
       email: user.email.trim(),
       currency: 'ETB',
-      amount: payment.amount.toString(),
+      amount: String(payment.amount),
       tx_ref: tx_ref,
       callback_url: `${baseUrl}/api/v1/payments/webhook`,
       return_url: `${frontendUrl}/payment/success?tx_ref=${tx_ref}`,
@@ -297,12 +293,9 @@ export class PaymentsService {
     // 4. Initialize Payment with Chapa using the Total Amount
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
-    let frontendUrl =
-      this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000';
-
-    if (frontendUrl.includes('localhost')) {
-      frontendUrl = baseUrl;
-    }
+    const frontendUrls = (this.configService.get<string>('FRONTEND_URL') || 'http://localhost:3000')
+      .split(',').map(u => u.trim());
+    let frontendUrl = frontendUrls.find(u => !u.includes('localhost')) || baseUrl;
 
     try {
       const response = await this.chapaService.initialize({
