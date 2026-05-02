@@ -46,7 +46,21 @@ export class VerifyEmailDto {
 }
 
 export class ResendVerificationEmailDto {
+  @ApiProperty({
+    example: 'user@example.com',
+    description: 'User email address',
+  })
   @IsEmail()
   @IsNotEmpty()
   email: string;
+}
+
+export class GoogleTokenDto {
+  @ApiProperty({
+    example: 'ya29.a0AfB_byB...',
+    description: 'Google Access Token',
+  })
+  @IsString()
+  @IsNotEmpty()
+  accessToken: string;
 }
