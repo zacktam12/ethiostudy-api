@@ -221,6 +221,32 @@ export class AuthService {
     return this.formatAuthResponse(user, tokens);
   }
 
+  async googleLoginWithToken(accessToken: string) {
+    try {
+      const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+        headers: { Authorization: `Bearer ${accessToken}` },
+      });
+      
+      if (!response.ok) {
+        throw new ForbiddenException('Invalid Google access token');
+      }
+      
+      const profile = await response.json();
+      
+      const reqUser = {
+        email: profile.email,
+        firstName: profile.given_name,
+        lastName: profile.family_name,
+        googleId: profile.sub,
+        picture: profile.picture,
+      };
+
+      return this.googleLogin({ user: reqUser });
+    } catch (error) {
+      throw new ForbiddenException('Failed to verify Google token');
+    }
+  }
+
   async getTokens(
     userId: string,
     email: string,
