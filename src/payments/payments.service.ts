@@ -106,7 +106,7 @@ export class PaymentsService {
         },
       });
 
-      const amount = course.discountPrice ?? course.price;
+      const amount = course.discountPrice || course.price;
       const commissionRate = 15.0; // Platform commission percentage
       const platformFee = (amount * commissionRate) / 100;
       const teacherEarning = amount - platformFee;
@@ -241,7 +241,7 @@ export class PaymentsService {
     await this.prisma.$transaction(async (prisma) => {
       for (const item of validItems) {
         const course = item.course;
-        const amount = course.discountPrice ?? course.price;
+        const amount = course.discountPrice || course.price;
         totalAmount += amount;
 
         const commissionRate = 15.0; // Dynamic config if needed
