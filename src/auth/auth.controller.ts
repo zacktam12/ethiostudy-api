@@ -21,6 +21,7 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 
+import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
 import {
@@ -47,6 +48,7 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly twoFactorService: TwoFactorService,
+    private readonly config: ConfigService,
   ) {}
 
   @ApiOperation({ summary: 'Register a new user' })
@@ -132,12 +134,19 @@ export class AuthController {
       ? redirect
       : allowedOrigins[0];
 
-    // Manually initiate passport Google auth with state
-    const passport = (req as any)._passport.instance;
-    passport.authenticate('google', {
-      scope: ['email', 'profile'],
-      state: matchedOrigin,
-    })(req, res);
+    // Build Google OAuth URL manually with state
+    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
+    const callbackUrl = this.config.get<string>('GOOGLE_CALLBACK_URL') ||
+      'http://localhost:3002/api/v1/auth/google/callback';
+
+    const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    authUrl.searchParams.set('client_id', clientId!);
+    authUrl.searchParams.set('redirect_uri', callbackUrl);
+    authUrl.searchParams.set('response_type', 'code');
+    authUrl.searchParams.set('scope', 'email profile');
+    authUrl.searchParams.set('state', matchedOrigin);
+
+    return res.redirect(authUrl.toString());
   }
 
   @Get('google/callback')
