@@ -119,10 +119,25 @@ export class AuthController {
   }
 
   @Get('google')
-  @UseGuards(AuthGuard('google'))
   @ApiExcludeEndpoint()
-  async googleAuth(@Req() req) {
-    // Guards redirects
+  async googleAuth(@Req() req, @Res() res: Response) {
+    // Pass frontend origin through OAuth state parameter
+    const redirect = req.query.redirect as string || '';
+    const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
+      .split(',')
+      .map((url) => url.trim());
+
+    // Only allow known origins in state
+    const matchedOrigin = redirect && allowedOrigins.includes(redirect)
+      ? redirect
+      : allowedOrigins[0];
+
+    // Manually initiate passport Google auth with state
+    const passport = (req as any)._passport.instance;
+    passport.authenticate('google', {
+      scope: ['email', 'profile'],
+      state: matchedOrigin,
+    })(req, res);
   }
 
   @Get('google/callback')
@@ -134,22 +149,13 @@ export class AuthController {
     const accessToken = result.data.tokens.accessToken;
     const refreshToken = result.data.tokens.refreshToken;
 
-    // Get allowed origins from FRONTEND_URL
-    const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
-      .split(',')
-      .map((url) => url.trim());
-
-    // Detect request origin from Referer or Origin header
-    const referer = req.headers.referer || req.headers.origin || '';
-    const refererOrigin = referer ? new URL(referer).origin : '';
-
-    // Find matching allowed origin, or fall back to first one
-    const matchedOrigin = allowedOrigins.find((origin) =>
-      refererOrigin.startsWith(origin),
-    ) || allowedOrigins[0];
+    // Read frontend origin from OAuth state parameter (set during /auth/google)
+    const frontendUrl = (req.query.state as string) ||
+      (process.env.FRONTEND_URL || 'http://localhost:3000')
+        .split(',')[0].trim();
 
     return res.redirect(
-      `${matchedOrigin}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
+      `${frontendUrl}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
     );
   }
 
