@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -21,7 +22,6 @@ import {
   ApiQuery,
 } from '@nestjs/swagger';
 
-import { ConfigService } from '@nestjs/config';
 import { AuthService } from './auth.service';
 import { TwoFactorService } from './two-factor.service';
 import {
@@ -29,6 +29,7 @@ import {
   SignupDto,
   VerifyEmailDto,
   ResendVerificationEmailDto,
+  GoogleTokenDto,
 } from './dto/auth.dto';
 import { Verify2FADto, Verify2FALoginDto } from './dto/two-factor.dto';
 import { ForgotPasswordDto, ResetPasswordDto } from './dto/password-reset.dto';
@@ -48,7 +49,6 @@ export class AuthController {
   constructor(
     private readonly authService: AuthService,
     private readonly twoFactorService: TwoFactorService,
-    private readonly config: ConfigService,
   ) {}
 
   @ApiOperation({ summary: 'Register a new user' })
@@ -67,6 +67,18 @@ export class AuthController {
   @Post('verify-email')
   async verifyEmail(@Body() dto: VerifyEmailDto) {
     return this.authService.verifyEmail(dto.token);
+  }
+
+  @ApiOperation({ summary: 'Verify email via browser link' })
+  @ApiQuery({ name: 'token', required: true })
+  @HttpCode(HttpStatus.OK)
+  @Get('verify-email')
+  async verifyEmailFromLink(@Query('token') token?: string) {
+    if (!token) {
+      throw new BadRequestException('Verification token is required');
+    }
+
+    return this.authService.verifyEmail(token);
   }
 
   @ApiOperation({ summary: 'Resend verification email' })
@@ -121,39 +133,10 @@ export class AuthController {
   }
 
   @Get('google')
+  @UseGuards(AuthGuard('google'))
   @ApiExcludeEndpoint()
-  async googleAuth(@Req() req, @Res() res: Response) {
-    // Pass frontend origin through OAuth state parameter
-    const redirect = req.query.redirect as string || '';
-    const allowedOrigins = (process.env.FRONTEND_URL || 'http://localhost:3000')
-      .split(',')
-      .map((url) => url.trim());
-
-    // Try redirect param first, then Referer header, then fall back to first origin
-    let matchedOrigin = allowedOrigins[0];
-    if (redirect && allowedOrigins.includes(redirect)) {
-      matchedOrigin = redirect;
-    } else if (req.headers.referer) {
-      try {
-        const refererOrigin = new URL(req.headers.referer).origin;
-        const match = allowedOrigins.find((o) => refererOrigin.startsWith(o));
-        if (match) matchedOrigin = match;
-      } catch {}
-    }
-
-    // Build Google OAuth URL manually with state
-    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
-    const callbackUrl = this.config.get<string>('GOOGLE_CALLBACK_URL') ||
-      'http://localhost:3002/api/v1/auth/google/callback';
-
-    const authUrl = new URL('https://accounts.google.com/o/oauth2/v2/auth');
-    authUrl.searchParams.set('client_id', clientId!);
-    authUrl.searchParams.set('redirect_uri', callbackUrl);
-    authUrl.searchParams.set('response_type', 'code');
-    authUrl.searchParams.set('scope', 'email profile');
-    authUrl.searchParams.set('state', matchedOrigin);
-
-    return res.redirect(authUrl.toString());
+  async googleAuth(@Req() req) {
+    // Guards redirects
   }
 
   @Get('google/callback')
@@ -165,14 +148,17 @@ export class AuthController {
     const accessToken = result.data.tokens.accessToken;
     const refreshToken = result.data.tokens.refreshToken;
 
-    // Read frontend origin from OAuth state parameter (set during /auth/google)
-    const frontendUrl = (req.query.state as string) ||
-      (process.env.FRONTEND_URL || 'http://localhost:3000')
-        .split(',')[0].trim();
-
+    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:3000';
     return res.redirect(
       `${frontendUrl}/oauth-success?accessToken=${accessToken}&refreshToken=${refreshToken}`,
     );
+  }
+
+  @ApiOperation({ summary: 'Login with Google Access Token (Mobile)' })
+  @Post('google/token')
+  @HttpCode(HttpStatus.OK)
+  async googleAuthToken(@Body() dto: GoogleTokenDto) {
+    return this.authService.googleLoginWithToken(dto.accessToken);
   }
 
   @ApiBearerAuth()
@@ -186,15 +172,8 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        otpauthUrl: {
-          type: 'string',
-          example:
-            'otpauth://totp/MyApp:email@example.com?secret=JBSWY3DPEHPK3PXP&issuer=MyApp',
-        },
-        qrCodeDataUrl: {
-          type: 'string',
-          example: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...',
-        },
+        otpauthUrl: { type: 'string', example: 'otpauth://totp/MyApp:email@example.com?secret=JBSWY3DPEHPK3PXP&issuer=MyApp' },
+        qrCodeDataUrl: { type: 'string', example: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAA...' },
         secret: { type: 'string', example: 'JBSWY3DPEHPK3PXP' },
       },
     },
@@ -214,10 +193,7 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        message: {
-          type: 'string',
-          example: 'Two-factor authentication enabled successfully.',
-        },
+        message: { type: 'string', example: 'Two-factor authentication enabled successfully.' },
       },
     },
   })
@@ -246,12 +222,9 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        message: {
-          type: 'string',
-          example: 'Two-factor authentication disabled successfully.',
-        },
-      },
-    },
+        message: { type: 'string', example: 'Two-factor authentication disabled successfully.' },
+      }
+    }
   })
   @ApiResponse({
     status: 400,
@@ -285,8 +258,8 @@ export class AuthController {
             tokens: { type: 'object' },
           },
         },
-      },
-    },
+      }
+    }
   })
   @ApiResponse({
     status: 400,
@@ -313,10 +286,7 @@ export class AuthController {
     schema: {
       type: 'object',
       properties: {
-        message: {
-          type: 'string',
-          example: 'Password reset link has been sent via email.',
-        },
+        message: { type: 'string', example: 'Password reset link has been sent via email.' },
       },
     },
   })
