@@ -129,10 +129,17 @@ export class AuthController {
       .split(',')
       .map((url) => url.trim());
 
-    // Only allow known origins in state
-    const matchedOrigin = redirect && allowedOrigins.includes(redirect)
-      ? redirect
-      : allowedOrigins[0];
+    // Try redirect param first, then Referer header, then fall back to first origin
+    let matchedOrigin = allowedOrigins[0];
+    if (redirect && allowedOrigins.includes(redirect)) {
+      matchedOrigin = redirect;
+    } else if (req.headers.referer) {
+      try {
+        const refererOrigin = new URL(req.headers.referer).origin;
+        const match = allowedOrigins.find((o) => refererOrigin.startsWith(o));
+        if (match) matchedOrigin = match;
+      } catch {}
+    }
 
     // Build Google OAuth URL manually with state
     const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
