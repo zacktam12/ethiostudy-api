@@ -9,6 +9,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { NotificationsService } from '../notifications/notifications.service';
+import { FileService } from '../file/file.service';
 import {
   SignupDto,
   SigninDto,
@@ -30,6 +31,7 @@ export class AuthService {
     private jwt: JwtService,
     private config: ConfigService,
     private notificationsService: NotificationsService,
+    private fileService: FileService,
   ) {}
 
   async signup(dto: SignupDto) {
@@ -223,16 +225,19 @@ export class AuthService {
 
   async googleLoginWithToken(accessToken: string) {
     try {
-      const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      
+      const response = await fetch(
+        'https://www.googleapis.com/oauth2/v3/userinfo',
+        {
+          headers: { Authorization: `Bearer ${accessToken}` },
+        },
+      );
+
       if (!response.ok) {
         throw new ForbiddenException('Invalid Google access token');
       }
-      
+
       const profile = await response.json();
-      
+
       const reqUser = {
         email: profile.email,
         firstName: profile.given_name,
@@ -390,6 +395,7 @@ export class AuthService {
           firstName: user.firstName,
           lastName: user.lastName,
           role: user.role,
+          avatarUrl: this.fileService.resolveUrl(user.avatarUrl),
         },
         tokens: {
           accessToken: tokens.access_token,
