@@ -13,7 +13,7 @@ NestJS + Prisma API for the EthioStudy platform.
 1. Install dependencies
 
    ```bash
-   npm install
+   npm install --legacy-peer-deps
    ```
 
 2. Create your environment file
