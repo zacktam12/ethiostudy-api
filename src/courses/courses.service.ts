@@ -579,6 +579,8 @@ export class CoursesService {
           title: course.title,
           slug: course.slug,
           price: course.price,
+          discountPrice: course.discountPrice,
+          shortDescription: course.shortDescription,
           rating: course.totalRating,
           enrollments: course.totalEnrollments,
           thumbnailUrl: this.fileService.resolveUrl(course.thumbnailUrl),
