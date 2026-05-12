@@ -14,8 +14,22 @@ jobs:
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
           script: |
-            cd ${{ secrets.APP_DIR }}
+            echo "Starting deployment"
+
+            cd /home/ubuntu/ethiostudy-api
+
+            echo "Resetting repo..."
+            git reset --hard
             git pull origin main
+
+            echo "Installing dependencies..."
             npm install --legacy-peer-deps
+
+            echo "Building project..."
             npm run build
-            pm2 restart ethiostudy-api || pm2 start ecosystem.config.js --env production
+
+            echo "Restarting PM2 cleanly..."
+            pm2 delete ethiostudy-api || true
+            pm2 start dist/src/main.js --name ethiostudy-api
+
+            echo "Deployment complete"
