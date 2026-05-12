@@ -16,7 +16,7 @@ jobs:
           script: |
             echo "Starting deployment"
 
-            cd /home/ubuntu/ethiostudy-api
+            cd ${{ secrets.APP_DIR }}
 
             echo "Resetting repo..."
             git fetch origin main

@@ -25,6 +25,7 @@ import { JwtGuard } from '../auth/guards/jwt-auth.guard';
 import { UserRole } from '../../generated/prisma/enums';
 import { PendingVerificationsQueryDto } from './dto/pending-varifications-query.dto';
 import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
+import { AdminUsersQueryDto } from './dto/admin-users-query.dto';
 import { GetUser } from '../auth/decorators/get-user.decorators';
 import { AdminNotesDto } from './dto/admin-note.dto';
 import { CourseStatus } from '../../generated/prisma/enums';
@@ -34,6 +35,7 @@ import {
   AdminVerificationActionResponseDto,
   AdminCourseActionResponseDto,
   AdminVerificationDetailDto,
+  AdminUserListResponseDto,
 } from './dto/admin-response.dto';
 
 @ApiTags('Admin')
@@ -42,6 +44,70 @@ import {
 @UseGuards(JwtGuard, RolesGuard)
 export class AdminController {
   constructor(private readonly adminService: AdminService) {}
+
+  @Get('users')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Get all users with admin access' })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number for pagination',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Number of items per page',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search by user name or email',
+  })
+  @ApiQuery({
+    name: 'role',
+    required: false,
+    enum: UserRole,
+    description: 'Filter by user role',
+  })
+  @ApiQuery({
+    name: 'isSuspended',
+    required: false,
+    type: Boolean,
+    description: 'Filter by suspension status',
+  })
+  @ApiQuery({
+    name: 'sortBy',
+    required: false,
+    type: String,
+    description: 'Field to sort by',
+  })
+  @ApiQuery({
+    name: 'order',
+    required: false,
+    enum: ['asc', 'desc'],
+    description: 'Sort order',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of users',
+    type: AdminUserListResponseDto,
+  })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
+  async getUsers(@Query() query: AdminUsersQueryDto) {
+    const result = await this.adminService.getUsers(query);
+
+    return {
+      success: true,
+      data: result,
+    };
+  }
 
   @Post('users/:id/suspend')
   @Roles(UserRole.ADMIN)

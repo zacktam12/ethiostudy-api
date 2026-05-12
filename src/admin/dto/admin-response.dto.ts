@@ -198,6 +198,48 @@ export class AdminVerificationDetailDto {
   teacher: AdminVerificationDetailTeacherDto;
 }
 
+export class AdminUserDto {
+  @ApiProperty({ description: 'User ID' })
+  id: string;
+
+  @ApiProperty({ description: 'User first name' })
+  firstName: string;
+
+  @ApiProperty({ description: 'User last name' })
+  lastName: string;
+
+  @ApiProperty({ description: 'User email' })
+  email: string;
+
+  @ApiProperty({ description: 'User role' })
+  role: string;
+
+  @ApiProperty({ description: 'User avatar URL', nullable: true })
+  avatarUrl?: string;
+
+  @ApiProperty({ description: 'Whether user is suspended' })
+  isSuspended: boolean;
+
+  @ApiProperty({ description: 'User creation date' })
+  createdAt: Date;
+
+  
+  @ApiProperty({ description: 'Whether user has teacher profile', nullable: true })
+  teacherProfile?: {
+    id: string;
+    headline?: string;
+    status: string;
+  };
+}
+
+export class AdminUserListResponseDto {
+  @ApiProperty({ description: 'List of users' })
+  users: AdminUserDto[];
+
+  @ApiProperty({ description: 'Pagination information' })
+  pagination: AdminPaginationDto;
+}
+
 export class AdminSuccessResponseDto<T> {
   @ApiProperty({ description: 'Success status' })
   success: boolean;
