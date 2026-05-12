@@ -121,7 +121,9 @@ export class PaymentsService {
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
     // Pick the first non-localhost frontend URL for Chapa return_url
-    const frontendUrl = getProductionFrontendUrl(this.configService.get<string>('FRONTEND_URL'));
+    const frontendUrl = getProductionFrontendUrl(
+      this.configService.get<string>('FRONTEND_URL'),
+    );
 
     const initializeOptions: InitializeOptions = {
       first_name: user.firstName,
@@ -282,7 +284,9 @@ export class PaymentsService {
     // 4. Initialize Payment with Chapa using the Total Amount
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
-    const frontendUrl = getProductionFrontendUrl(this.configService.get<string>('FRONTEND_URL'));
+    const frontendUrl = getProductionFrontendUrl(
+      this.configService.get<string>('FRONTEND_URL'),
+    );
 
     try {
       const response = await this.chapaService.initialize({
