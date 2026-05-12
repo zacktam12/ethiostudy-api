@@ -109,6 +109,10 @@ export class AuthService {
     if (!user.isEmailVerified)
       throw new ForbiddenException('Email not verified');
 
+    // Check if user is suspended
+    if (user.isSuspended)
+      throw new ForbiddenException('Account suspended');
+
     // Check if 2FA is enabled
     if (user.isTwoFactorEnabled) {
       return {
@@ -147,6 +151,10 @@ export class AuthService {
     });
     if (!user || !(user as any).hashedRefreshToken)
       throw new ForbiddenException('Access Denied');
+
+    // Check if user is suspended
+    if (user.isSuspended)
+      throw new ForbiddenException('Account suspended');
 
     const rtMatches = await argon.verify((user as any).hashedRefreshToken, rt);
     if (!rtMatches) throw new ForbiddenException('Access Denied');
@@ -216,6 +224,10 @@ export class AuthService {
         data: { googleId: req.user.googleId },
       });
     }
+
+    // Check if user is suspended
+    if (user.isSuspended)
+      throw new ForbiddenException('Account suspended');
 
     const tokens = await this.getTokens(user.id, user.email, user.role);
     await this.updateRefreshToken(user.id, tokens.refresh_token);
