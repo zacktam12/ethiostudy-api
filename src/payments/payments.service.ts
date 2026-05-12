@@ -63,16 +63,6 @@ export class PaymentsService {
 
     if (existingEnrollment) {
       if (existingEnrollment.status === 'pending_payment') {
-        // Prevent deleting if it was created very recently (e.g. last 10 mins)
-        // This gives the user time to complete the transaction on Chapa if they are already there
-        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-
-        if (existingEnrollment.createdAt > tenMinutesAgo) {
-          throw new ConflictException(
-            'You have a pending payment for this course initiated less than 10 minutes ago. Please complete that payment or wait a few minutes.',
-          );
-        }
-
         // Delete associated payments first
         await this.prisma.payment.deleteMany({
           where: { enrollmentId: existingEnrollment.id },
