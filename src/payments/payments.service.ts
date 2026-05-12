@@ -51,7 +51,10 @@ export class PaymentsService {
       );
     }
 
-    // 2. Check if already enrolled
+    // 2. Clean up any expired pending enrollments first
+    await this.cleanupExpiredPendingEnrollments(user.id, courseId);
+
+    // 3. Check if already enrolled
     const existingEnrollment = await this.prisma.enrollment.findUnique({
       where: {
         studentId_courseId: {
@@ -78,10 +81,10 @@ export class PaymentsService {
       }
     }
 
-    // 3. Create Transaction Reference
+    // 4. Create Transaction Reference
     const tx_ref = await this.chapaService.generateTransactionReference();
 
-    // 4. Create Pending Payment & Enrollment Record
+    // 5. Create Pending Payment & Enrollment Record
     // We create an enrollment with 'pending_payment' status first,
     // then link the payment to it. Access is only granted (status='active')
     // after successful payment verification.
@@ -117,7 +120,7 @@ export class PaymentsService {
       });
     });
 
-    // 5. Initialize Chapa Payment
+    // 6. Initialize Chapa Payment
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
     // Pick the first non-localhost frontend URL for Chapa return_url
@@ -205,6 +208,11 @@ export class PaymentsService {
 
     if (validItems.length === 0) {
       throw new BadRequestException('No valid items in the cart to checkout');
+    }
+
+    // Clean up any expired pending enrollments first
+    for (const item of validItems) {
+      await this.cleanupExpiredPendingEnrollments(user.id, item.course.id);
     }
 
     // Check for existing active/completed enrollments to prevent double charging
@@ -480,6 +488,77 @@ export class PaymentsService {
     } catch (error) {
       this.logger.error('Chapa verification error:', error);
       throw new BadRequestException('Could not verify payment');
+    }
+  }
+
+  async checkEnrollmentStatus(userId: string, courseId: string) {
+    // Clean up any expired pending enrollments first
+    await this.cleanupExpiredPendingEnrollments(userId, courseId);
+    
+    // Check current enrollment status
+    const enrollment = await this.prisma.enrollment.findUnique({
+      where: {
+        studentId_courseId: {
+          studentId: userId,
+          courseId: courseId,
+        },
+      },
+      include: {
+        payment: true
+      }
+    });
+
+    if (!enrollment) {
+      return {
+        enrolled: false,
+        status: null,
+        paymentStatus: null
+      };
+    }
+
+    return {
+      enrolled: true,
+      status: enrollment.status,
+      paymentStatus: enrollment.payment?.status || null,
+      createdAt: enrollment.createdAt
+    };
+  }
+
+  private async cleanupExpiredPendingEnrollments(userId: string, courseId: string) {
+    // Find any pending_payment enrollments that are older than 30 minutes
+    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
+    
+    const expiredEnrollments = await this.prisma.enrollment.findMany({
+      where: {
+        studentId: userId,
+        courseId: courseId,
+        status: 'pending_payment',
+        createdAt: {
+          lt: thirtyMinutesAgo
+        }
+      },
+      include: {
+        payment: true
+      }
+    });
+
+    if (expiredEnrollments.length > 0) {
+      await this.prisma.$transaction(async (prisma) => {
+        for (const enrollment of expiredEnrollments) {
+          // Delete associated payments first
+          if (enrollment.payment) {
+            await prisma.payment.delete({
+              where: { id: enrollment.payment.id }
+            });
+          }
+          // Delete the expired enrollment
+          await prisma.enrollment.delete({
+            where: { id: enrollment.id }
+          });
+        }
+      });
+      
+      this.logger.log(`Cleaned up ${expiredEnrollments.length} expired pending enrollments for user ${userId}, course ${courseId}`);
     }
   }
 
