@@ -4,10 +4,14 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
+import { FileService } from '../file/file.service';
 
 @Injectable()
 export class CartService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly fileService: FileService,
+  ) {}
 
   async getCart(userId: string) {
     const cartItems = await this.prisma.cartItem.findMany({
@@ -51,7 +55,7 @@ export class CartService {
         slug: item.course.slug,
         originalPrice,
         price: currentPrice,
-        thumbnailUrl: item.course.thumbnailUrl,
+        thumbnailUrl: this.fileService.resolveUrl(item.course.thumbnailUrl),
         teacherName: item.course.teacher
           ? `${item.course.teacher.user.firstName} ${item.course.teacher.user.lastName}`
           : 'Unknown',

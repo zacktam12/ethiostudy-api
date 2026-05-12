@@ -112,19 +112,24 @@ export class R2StorageProvider implements IStorageProvider {
   resolveUrl(storedPath: string | null): string | null {
     if (!storedPath) return null;
 
+    // If it's already a full URL (external like Google or already resolved R2)
+    if (storedPath.startsWith('http')) {
+      // If it's already an R2 URL, return as is (to avoid double prefixing if called twice)
+      if (storedPath.startsWith(this.publicUrl)) {
+        return storedPath;
+      }
+      // If it's an external URL (like Google user picture), return as is
+      return storedPath;
+    }
+
     // Extract key from any format
     let key = storedPath;
     if (storedPath.startsWith('/uploads/')) {
       key = storedPath.replace('/uploads/', '');
-    } else if (storedPath.startsWith('http')) {
-      // Legacy full URL — extract path after domain
-      try {
-        const url = new URL(storedPath);
-        key = url.pathname.replace(/^\/uploads\//, '').replace(/^\//, '');
-      } catch {
-        key = storedPath;
-      }
     }
+
+    // Ensure we don't have leading slashes in the key
+    key = key.replace(/^\//, '');
 
     return `${this.publicUrl}/${key}`;
   }
