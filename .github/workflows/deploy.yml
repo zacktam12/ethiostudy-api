@@ -19,8 +19,8 @@ jobs:
             cd /home/ubuntu/ethiostudy-api
 
             echo "Resetting repo..."
-            git reset --hard
-            git pull origin main
+            git fetch origin main
+            git reset --hard origin/main
 
             echo "Installing dependencies..."
             npm install --legacy-peer-deps
@@ -28,8 +28,8 @@ jobs:
             echo "Building project..."
             npm run build
 
-            echo "Restarting PM2 cleanly..."
+            echo "Restarting PM2..."
             pm2 delete ethiostudy-api || true
             pm2 start dist/src/main.js --name ethiostudy-api
 
-            echo "Deployment complete"
+            echo "Done"
