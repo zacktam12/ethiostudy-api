@@ -106,3 +106,48 @@ npm run test:e2e
 ## Environment variables
 
 See .env.example for the full list of required variables.
+
+## CI/CD and Deployment (GitHub Actions to AWS EC2)
+
+This project uses **GitHub Actions** and **PM2** to automate deployments to an AWS EC2 instance anytime changes are pushed to the `main` branch.
+
+### Prerequisites
+
+Ensure the following **Secrets** are added to your GitHub repository (`Settings` -> `Secrets and variables` -> `Actions`):
+
+- `EC2_HOST`: The public IP or DNS of the EC2 instance.
+- `EC2_USER`: The SSH username (typically `ubuntu`).
+- `EC2_SSH_KEY`: The private SSH key for accessing the instance.
+- `APP_DIR`: The absolute path where the project resides on EC2 (e.g., `/home/ubuntu/ethiostudy-api`).
+
+### How CI/CD Automates Deployment
+
+1. Code is pushed to `main`.
+2. A GitHub Action (`.github/workflows/deploy.yml`) gets triggered.
+3. The Action connects to your EC2 instance via SSH.
+4. Action lands in the `APP_DIR`, pulls the latest code (`git pull origin main`).
+5. Installs dependencies using `npm install --legacy-peer-deps`.
+6. Compiles TypeScript codebase using `npm run build`.
+7. Reloads the application without downtime using PM2.
+
+### Server Commands & Maintenance
+
+**Check PM2 status and logs:**
+```bash
+pm2 status                # View running processes
+pm2 logs ethiostudy-api   # Tail realtime logs
+pm2 monit                 # View a detailed performance dashboard
+```
+
+**Restart or manage manually via PM2:**
+```bash
+pm2 restart ethiostudy-api # Soft restart
+pm2 stop ethiostudy-api    # Stop the app
+pm2 start ecosystem.config.js --env production 
+```
+
+**Debugging Failed Deployments**
+1. Review the logs from the GitHub Actions dashboard.
+2. SSH into your EC2 server to check application logs using `pm2 logs ethiostudy-api --lines 100`.
+3. Check for specific Node/Prisma compilation errors via `npm run build` locally or on the server.
+

@@ -63,16 +63,6 @@ export class PaymentsService {
 
     if (existingEnrollment) {
       if (existingEnrollment.status === 'pending_payment') {
-        // Prevent deleting if it was created very recently (e.g. last 10 mins)
-        // This gives the user time to complete the transaction on Chapa if they are already there
-        const tenMinutesAgo = new Date(Date.now() - 10 * 60 * 1000);
-
-        if (existingEnrollment.createdAt > tenMinutesAgo) {
-          throw new ConflictException(
-            'You have a pending payment for this course initiated less than 10 minutes ago. Please complete that payment or wait a few minutes.',
-          );
-        }
-
         // Delete associated payments first
         await this.prisma.payment.deleteMany({
           where: { enrollmentId: existingEnrollment.id },
@@ -131,7 +121,9 @@ export class PaymentsService {
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
     // Pick the first non-localhost frontend URL for Chapa return_url
-    const frontendUrl = getProductionFrontendUrl(this.configService.get<string>('FRONTEND_URL'));
+    const frontendUrl = getProductionFrontendUrl(
+      this.configService.get<string>('FRONTEND_URL'),
+    );
 
     const initializeOptions: InitializeOptions = {
       first_name: user.firstName,
@@ -292,7 +284,9 @@ export class PaymentsService {
     // 4. Initialize Payment with Chapa using the Total Amount
     const baseUrl =
       this.configService.get<string>('APP_URL') || 'http://localhost:3002';
-    const frontendUrl = getProductionFrontendUrl(this.configService.get<string>('FRONTEND_URL'));
+    const frontendUrl = getProductionFrontendUrl(
+      this.configService.get<string>('FRONTEND_URL'),
+    );
 
     try {
       const response = await this.chapaService.initialize({

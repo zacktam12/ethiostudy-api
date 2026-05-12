@@ -846,4 +846,29 @@ export class AnalyticsService {
       },
     };
   }
+
+  async getPlatformStatistics() {
+    const [
+      professionalsUpskilled,
+      industryCertifications,
+      expertInstructors,
+      activeStudents,
+    ] = await Promise.all([
+      this.prisma.enrollment.count(),
+      this.prisma.certificate.count(),
+      this.prisma.teacherProfile.count({
+        where: { status: 'APPROVED' },
+      }),
+      this.prisma.user.count({
+        where: { role: 'STUDENT' },
+      }),
+    ]);
+
+    return {
+      professionalsUpskilled,
+      industryCertifications,
+      expertInstructors,
+      activeStudents,
+    };
+  }
 }
