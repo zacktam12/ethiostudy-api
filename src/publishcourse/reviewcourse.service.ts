@@ -31,6 +31,7 @@ export class ReviewcourseService {
         sections: {
           include: {
             lessons: true,
+            quiz: true,
           },
         },
       },
@@ -65,14 +66,14 @@ export class ReviewcourseService {
       throw new BadRequestException('Course must have at least one section');
     }
 
-    //Validate each section has lessons
+    //Validate each section has lessons or a quiz
     const hasEmptySection = course.sections.some(
-      (section) => section.lessons.length === 0,
+      (section) => section.lessons.length === 0 && !section.quiz,
     );
 
     if (hasEmptySection) {
       throw new BadRequestException(
-        'Each section must contain at least one lesson',
+        'Each section must contain at least one lesson or a quiz as a final exam',
       );
     }
 
