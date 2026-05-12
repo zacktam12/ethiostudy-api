@@ -96,6 +96,38 @@ export class PaymentsController {
     return this.paymentsService.verifyPayment(tx_ref);
   }
 
+  @Get('check-enrollment/:courseId')
+  @UseGuards(JwtGuard)
+  @ApiOperation({ summary: 'Check enrollment status for a course' })
+  @ApiResponse({
+    status: 200,
+    description: 'Enrollment status check result',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean', example: true },
+        data: {
+          type: 'object',
+          properties: {
+            enrolled: { type: 'boolean', example: false },
+            status: { type: 'string', example: null },
+            paymentStatus: { type: 'string', example: null },
+            createdAt: { type: 'string', format: 'date-time' },
+          },
+        },
+      },
+    },
+  })
+  async checkEnrollmentStatus(
+    @Param('courseId') courseId: string,
+    @GetUser() user: User,
+  ) {
+    return {
+      success: true,
+      data: await this.paymentsService.checkEnrollmentStatus(user.id, courseId),
+    };
+  }
+
   @Post('webhook')
   @ApiOperation({ summary: 'Handle Chapa payment webhook' })
   @ApiResponse({ status: 200, description: 'Webhook processed successfully' })
