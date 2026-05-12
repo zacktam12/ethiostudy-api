@@ -6,6 +6,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { PendingVerificationsQueryDto } from './dto/pending-varifications-query.dto';
 import { AdminCoursesQueryDto } from './dto/admin-courses-query.dto';
+import { AdminUsersQueryDto } from './dto/admin-users-query.dto';
 import { UserRole, VerificationStatus } from '../../generated/prisma/client';
 import { CourseStatus } from '../../generated/prisma/enums';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -282,6 +283,85 @@ export class AdminService {
       status: result.status,
       rejectedBy: adminId,
       rejectedAt: result.reviewedAt,
+    };
+  }
+
+  // ==================== USER MANAGEMENT ====================
+
+  async getUsers(query: AdminUsersQueryDto) {
+    const {
+      page = 1,
+      limit = 20,
+      search,
+      role,
+      isSuspended,
+      sortBy = 'createdAt',
+      order = 'desc',
+    } = query;
+    
+    const skip = (page - 1) * limit;
+
+    const whereClause: any = {};
+
+    if (search) {
+      whereClause.OR = [
+        { firstName: { contains: search, mode: 'insensitive' } },
+        { lastName: { contains: search, mode: 'insensitive' } },
+        { email: { contains: search, mode: 'insensitive' } },
+      ];
+    }
+
+    if (role) {
+      whereClause.role = role;
+    }
+
+    if (typeof isSuspended === 'boolean') {
+      whereClause.isSuspended = isSuspended;
+    }
+
+    const [users, total] = await this.prisma.$transaction([
+      this.prisma.user.findMany({
+        where: whereClause,
+        include: {
+          teacherProfile: {
+            select: {
+              id: true,
+              headline: true,
+              status: true,
+            },
+          },
+        },
+        orderBy: {
+          [sortBy]: order,
+        },
+        skip,
+        take: limit,
+      }),
+      this.prisma.user.count({
+        where: whereClause,
+      }),
+    ]);
+
+    const formattedUsers = users.map((user) => ({
+      id: user.id,
+      firstName: user.firstName,
+      lastName: user.lastName,
+      email: user.email,
+      role: user.role,
+      avatarUrl: this.fileService.resolveUrl(user.avatarUrl),
+      isSuspended: user.isSuspended,
+      createdAt: user.createdAt,
+      teacherProfile: user.teacherProfile || undefined,
+    }));
+
+    return {
+      users: formattedUsers,
+      pagination: {
+        total,
+        page,
+        limit,
+        totalPages: Math.ceil(total / limit),
+      },
     };
   }
 
