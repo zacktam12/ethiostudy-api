@@ -132,6 +132,29 @@ export class AdminController {
     };
   }
 
+  @Post('users/:id/promote-to-admin')
+  @Roles(UserRole.ADMIN)
+  @ApiOperation({ summary: 'Promote a user to admin role' })
+  @ApiParam({ name: 'id', description: 'User ID to promote to admin' })
+  @ApiResponse({ status: 200, description: 'User promoted successfully' })
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - User is already an admin',
+  })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  @ApiResponse({ status: 401, description: 'Unauthorized' })
+  @ApiResponse({
+    status: 403,
+    description: 'Forbidden - Admin access required',
+  })
+  async promoteToAdmin(@Param('id') userId: string) {
+    const result = await this.adminService.promoteToAdmin(userId);
+    return {
+      success: true,
+      message: result.message,
+    };
+  }
+
   @Post('users/:id/unsuspend')
   @Roles(UserRole.ADMIN)
   @ApiOperation({ summary: 'Unsuspend a user account' })

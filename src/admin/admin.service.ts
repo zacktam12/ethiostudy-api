@@ -53,6 +53,22 @@ export class AdminService {
     return { message: 'User unsuspended successfully' };
   }
 
+  async promoteToAdmin(userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('User not found');
+
+    if (user.role === UserRole.ADMIN) {
+      throw new BadRequestException('User is already an admin');
+    }
+
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { role: UserRole.ADMIN },
+    });
+
+    return { message: 'User successfully promoted to admin' };
+  }
+
   async getPendingVerifications(query: PendingVerificationsQueryDto) {
     const { page = 1, limit = 20, sortBy, order, search } = query;
 
@@ -153,7 +169,9 @@ export class AdminService {
           firstName: verification.teacher.user.firstName,
           lastName: verification.teacher.user.lastName,
           email: verification.teacher.user.email,
-          avatarUrl: this.fileService.resolveUrl(verification.teacher.user.avatarUrl),
+          avatarUrl: this.fileService.resolveUrl(
+            verification.teacher.user.avatarUrl,
+          ),
         },
       },
     };
@@ -298,7 +316,7 @@ export class AdminService {
       sortBy = 'createdAt',
       order = 'desc',
     } = query;
-    
+
     const skip = (page - 1) * limit;
 
     const whereClause: any = {};
