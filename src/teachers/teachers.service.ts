@@ -208,28 +208,42 @@ export class TeachersService {
       where: { userId: user.id },
     });
 
-    if (existingProfile) {
+    if (existingProfile && existingProfile.status !== 'REJECTED') {
       throw new ConflictException(
-        'User already has a teacher profile application',
+        'User already has a teacher profile application in progress or approved',
       );
     }
 
     // 2. Save File via FileService
-    const documentUrl = await this.fileService.uploadFile(document, FileType.VERIFICATION);
-    if (!documentUrl) throw new BadRequestException('Failed to upload verification document');
+    const documentUrl = await this.fileService.uploadFile(
+      document,
+      FileType.VERIFICATION,
+    );
+    if (!documentUrl)
+      throw new BadRequestException('Failed to upload verification document');
 
-    // 3. Create Profile and Verification in a transaction
+    // 3. Create or update Profile and add Verification in a transaction
     const result = await this.prisma.$transaction(async (prisma) => {
-      // Create the profile
-      const teacherProfile = await prisma.teacherProfile.create({
-        data: {
-          userId: user.id,
-          headline: dto.headline,
-          bio: dto.bio,
-          expertise: dto.expertise,
-          status: 'PENDING',
-        },
-      });
+      // Create or update the profile
+      const teacherProfile = existingProfile
+        ? await prisma.teacherProfile.update({
+            where: { id: existingProfile.id },
+            data: {
+              headline: dto.headline,
+              bio: dto.bio,
+              expertise: dto.expertise,
+              status: 'PENDING',
+            },
+          })
+        : await prisma.teacherProfile.create({
+            data: {
+              userId: user.id,
+              headline: dto.headline,
+              bio: dto.bio,
+              expertise: dto.expertise,
+              status: 'PENDING',
+            },
+          });
 
       // Create the verification record linked to the profile
       const verification = await prisma.teacherVerification.create({
@@ -250,5 +264,4 @@ export class TeachersService {
       data: result,
     };
   }
-
 }
