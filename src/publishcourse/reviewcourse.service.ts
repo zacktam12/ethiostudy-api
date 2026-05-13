@@ -46,9 +46,11 @@ export class ReviewcourseService {
       throw new ForbiddenException('You do not own this course');
     }
 
-    //Validate course is in DRAFT
-    if (course.status !== 'DRAFT') {
-      throw new BadRequestException('Only draft courses can be published');
+    //Validate course is in DRAFT or REJECTED
+    if (course.status !== 'DRAFT' && course.status !== 'REJECTED') {
+      throw new BadRequestException(
+        'Only draft or rejected courses can be submitted for review',
+      );
     }
 
     // Validate required fields
