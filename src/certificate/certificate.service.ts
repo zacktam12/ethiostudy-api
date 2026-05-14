@@ -296,7 +296,7 @@ export class CertificateService {
           width: width,
         });
 
-      // Certification text
+      // Certification text - Moved UP to avoid signature overlap
       doc
         .fontSize(10)
         .font('Helvetica')
@@ -304,19 +304,19 @@ export class CertificateService {
         .text(
           `Issued on ${completionDate} by Ethio Study Learning Platform.`,
           0,
-          450,
+          435, // Moved from 450 to 435
           { align: 'center', width: width },
         );
 
       // Signatures
-      const sigY = height - 120;
+      const sigY = height - 110; // Moved slightly down from 120
       const sigWidth = 200;
       const centerX = width / 2;
 
       // Platform Signature (Centered)
       // A more compact, elegant scribble - Moved DOWN to sit on the line
       doc.save();
-      doc.translate(centerX - 40, sigY - 25); // Moved from sigY - 45 to sigY - 25
+      doc.translate(centerX - 40, sigY - 25); 
       doc.lineWidth(1.5);
       doc.lineCap('round');
       doc.lineJoin('round');
@@ -341,7 +341,7 @@ export class CertificateService {
         .fontSize(7)
         .fillColor('#aaaaaa')
         .font('Helvetica')
-        .text('OFFICIAL SIGNATURE', centerX - sigWidth / 2, sigY - 32, { // Moved from -52 to -32
+        .text('OFFICIAL SIGNATURE', centerX - sigWidth / 2, sigY - 32, { 
           width: sigWidth,
           align: 'center',
         });
@@ -369,24 +369,27 @@ export class CertificateService {
           align: 'center',
         });
 
-      // QR Code for verification - Bottom Right
-      const qrSize = 60;
-      doc.image(qrCodeDataUrl, width - 110, height - 110, {
+      // QR Code for verification - Moved further LEFT to avoid corner
+      const qrSize = 55; // Slightly smaller
+      const qrX = width - 150; // Moved from -110 to -150
+      const qrY = height - 105;
+      
+      doc.image(qrCodeDataUrl, qrX, qrY, {
         width: qrSize,
       });
       doc
         .fontSize(7)
         .fillColor('#aaaaaa')
-        .text('SCAN TO VERIFY', width - 110, height - 45, {
+        .text('SCAN TO VERIFY', qrX, qrY + qrSize + 5, {
           align: 'center',
           width: qrSize,
         });
 
-      // Certificate ID (Serial Number) at the very bottom
+      // Certificate ID (Serial Number) - Moved RIGHT to avoid corner
       doc
         .fontSize(8)
         .fillColor('#cccccc')
-        .text(`Certificate ID: ${certificateId}`, 50, height - 45);
+        .text(`Certificate ID: ${certificateId}`, 80, height - 45); // Moved from 50 to 80
 
       doc.end();
     });
