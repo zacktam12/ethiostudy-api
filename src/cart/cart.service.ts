@@ -43,7 +43,10 @@ export class CartService {
 
     const formattedItems = cartItems.map((item) => {
       const originalPrice = item.course.price || 0;
-      const currentPrice = item.course.discountPrice ?? item.course.price ?? 0;
+      const currentPrice =
+        item.course.discountPrice && item.course.discountPrice > 0
+          ? item.course.discountPrice
+          : originalPrice;
 
       totalOriginalPrice += originalPrice;
       totalPrice += currentPrice;
