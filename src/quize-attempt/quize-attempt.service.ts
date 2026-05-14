@@ -290,6 +290,7 @@ export class QuizAttemptService {
         id: question.id,
         question: question.question,
         questionType: question.type,
+        explanation: question.explanation,
         choices: question.choices,
         userAnswer: userAnswer
           ? {
