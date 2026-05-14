@@ -66,18 +66,22 @@ export class PaymentsService {
 
     if (existingEnrollment) {
       if (existingEnrollment.status === 'pending_payment') {
-        // Delete associated payments first
+        // A previous payment attempt failed or was abandoned. Clean it up so the user
+        // can immediately retry without waiting for the expiry window.
         await this.prisma.payment.deleteMany({
           where: { enrollmentId: existingEnrollment.id },
         });
-
-        // If the enrollment is pending payment, we can assume the previous attempt failed
-        // or the user is retrying. We should delete the old enrollment to allow a new one.
         await this.prisma.enrollment.delete({
           where: { id: existingEnrollment.id },
         });
+        this.logger.log(
+          `Cleared stale pending_payment enrollment for user ${user.id}, course ${courseId} — allowing retry`,
+        );
       } else {
-        throw new ConflictException('You are already enrolled in this course');
+        // status is 'active' or 'completed' — user genuinely already enrolled
+        throw new ConflictException(
+          'You are already enrolled in this course. Go to My Courses to access it.',
+        );
       }
     }
 
@@ -525,40 +529,41 @@ export class PaymentsService {
   }
 
   private async cleanupExpiredPendingEnrollments(userId: string, courseId: string) {
-    // Find any pending_payment enrollments that are older than 30 minutes
-    const thirtyMinutesAgo = new Date(Date.now() - 30 * 60 * 1000);
-    
+    // Find any pending_payment enrollments older than 1 hour.
+    // NOTE: Individual retries are handled directly in initializePayment regardless of age.
+    // This method is a safety net for truly abandoned sessions (e.g. browser closed).
+    const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+
     const expiredEnrollments = await this.prisma.enrollment.findMany({
       where: {
         studentId: userId,
         courseId: courseId,
         status: 'pending_payment',
         createdAt: {
-          lt: thirtyMinutesAgo
-        }
+          lt: oneHourAgo,
+        },
       },
       include: {
-        payment: true
-      }
+        payment: true,
+      },
     });
 
     if (expiredEnrollments.length > 0) {
       await this.prisma.$transaction(async (prisma) => {
         for (const enrollment of expiredEnrollments) {
-          // Delete associated payments first
-          if (enrollment.payment) {
-            await prisma.payment.delete({
-              where: { id: enrollment.payment.id }
-            });
-          }
-          // Delete the expired enrollment
+          // Delete associated payments first (one-to-one, use deleteMany for safety)
+          await prisma.payment.deleteMany({
+            where: { enrollmentId: enrollment.id },
+          });
           await prisma.enrollment.delete({
-            where: { id: enrollment.id }
+            where: { id: enrollment.id },
           });
         }
       });
-      
-      this.logger.log(`Cleaned up ${expiredEnrollments.length} expired pending enrollments for user ${userId}, course ${courseId}`);
+
+      this.logger.log(
+        `Cleaned up ${expiredEnrollments.length} expired pending enrollments for user ${userId}, course ${courseId}`,
+      );
     }
   }
 
