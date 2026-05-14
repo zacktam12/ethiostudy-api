@@ -367,7 +367,9 @@ export class NotificationsService {
     userName: string,
     token: string,
   ): Promise<void> {
-    const frontendUrl = getProductionFrontendUrl(this.config.get<string>('FRONTEND_URL'));
+    const frontendUrl = getProductionFrontendUrl(
+      this.config.get<string>('FRONTEND_URL'),
+    );
     const resetUrl = `${frontendUrl}/reset-password?token=${token}`;
 
     const html = `
@@ -436,7 +438,9 @@ export class NotificationsService {
     token: string,
   ): Promise<boolean> {
     try {
-      const frontendUrl = getProductionFrontendUrl(this.config.get<string>('FRONTEND_URL'));
+      const frontendUrl = getProductionFrontendUrl(
+        this.config.get<string>('FRONTEND_URL'),
+      );
       const verificationLink = `${frontendUrl}/verify-email?token=${encodeURIComponent(
         token,
       )}`;
@@ -499,7 +503,9 @@ export class NotificationsService {
 
   private getEmailTemplate(notificationData: NotificationData): string {
     const { title, message, type } = notificationData;
-    const frontendUrl = getProductionFrontendUrl(this.config.get<string>('FRONTEND_URL'));
+    const frontendUrl = getProductionFrontendUrl(
+      this.config.get<string>('FRONTEND_URL'),
+    );
 
     return `
       <!DOCTYPE html>
@@ -525,7 +531,7 @@ export class NotificationsService {
           <div class="content">
             <h2>${title}</h2>
             <p>${message}</p>
-            <a href="${frontendUrl}/dashboard" class="button" style="color: #ffffff; background-color: #3730A3; text-decoration: none; display: inline-block; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Go to Dashboard</a>
+            <a href="${frontendUrl}/my-learning" class="button" style="color: #ffffff; background-color: #3730A3; text-decoration: none; display: inline-block; padding: 12px 24px; border-radius: 6px; font-weight: bold;">Go to My Learning</a>
           </div>
           <div class="footer">
             <p>© ${new Date().getFullYear()} ${this.appName}. All rights reserved.</p>
