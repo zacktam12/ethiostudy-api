@@ -145,7 +145,13 @@ export class CertificateService {
       };
     }
 
-    const certificateId = `cert_${uuidv4()}`;
+    // Generate a professional serial-style certificate ID
+    // Format: ES-[YEAR][MONTH][DAY]-[RANDOM_HEX]
+    const now = new Date();
+    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const randomSuffix = Math.random().toString(36).substring(2, 8).toUpperCase();
+    const certificateId = `ES-${dateStr}-${randomSuffix}`;
+    
     const fileName = `${certificateId}.pdf`;
 
     const teacherName = enrollment.course.teacher?.user
@@ -163,29 +169,56 @@ export class CertificateService {
 
     // Generate PDF into a buffer instead of writing to disk
     const pdfBuffer = await new Promise<Buffer>((resolve, reject) => {
-      const doc = new PDFDocument({ size: 'A4', margin: 0 });
+      const doc = new PDFDocument({
+        size: 'A4',
+        layout: 'landscape',
+        margin: 0,
+      });
       const chunks: Buffer[] = [];
       doc.on('data', (chunk) => chunks.push(chunk));
       doc.on('end', () => resolve(Buffer.concat(chunks)));
       doc.on('error', (err) => reject(err));
 
-      // Light textured background
-      doc.rect(0, 0, doc.page.width, doc.page.height).fill('#fdfbf7');
+      const width = doc.page.width;
+      const height = doc.page.height;
 
-      // Decorative border
+      // Background color
+      doc.rect(0, 0, width, height).fill('#fdfbf7');
+
+      // Decorative outer border
       doc
-        .rect(20, 20, doc.page.width - 40, doc.page.height - 40)
-        .lineWidth(2)
+        .rect(30, 30, width - 60, height - 60)
+        .lineWidth(3)
+        .strokeColor('#1a1a1a')
+        .stroke();
+
+      // Decorative inner border (red)
+      doc
+        .rect(40, 40, width - 80, height - 80)
+        .lineWidth(1.5)
         .strokeColor('#c41e3a')
         .stroke();
 
+      // Corners
+      const cornerSize = 40;
+      // Top Left
       doc
-        .rect(25, 25, doc.page.width - 50, doc.page.height - 50)
-        .lineWidth(0.5)
-        .strokeColor('#c41e3a')
-        .stroke();
+        .rect(30, 30, cornerSize, cornerSize)
+        .fill('#1a1a1a');
+      // Top Right
+      doc
+        .rect(width - 30 - cornerSize, 30, cornerSize, cornerSize)
+        .fill('#1a1a1a');
+      // Bottom Left
+      doc
+        .rect(30, height - 30 - cornerSize, cornerSize, cornerSize)
+        .fill('#1a1a1a');
+      // Bottom Right
+      doc
+        .rect(width - 30 - cornerSize, height - 30 - cornerSize, cornerSize, cornerSize)
+        .fill('#1a1a1a');
 
-      // Ribbon image top-right
+      // Logo/Ribbon image - moved to top center or left
       const ribbonPath = path.join(
         process.cwd(),
         'uploads',
@@ -193,28 +226,28 @@ export class CertificateService {
         'ribbon.png',
       );
       if (fs.existsSync(ribbonPath)) {
-        doc.image(ribbonPath, doc.page.width - 150, 40, { width: 100 });
+        doc.image(ribbonPath, width / 2 - 50, 60, { width: 100 });
       }
 
       // Certificate Title
       doc
         .fillColor('#1a1a1a')
         .font('Helvetica-Bold')
-        .fontSize(48)
-        .text('CERTIFICATE', 60, 120);
-
-      doc
-        .fontSize(20)
-        .font('Helvetica')
-        .fillColor('#444444')
-        .text('OF COMPLETION', 60, 165);
+        .fontSize(42)
+        .text('CERTIFICATE OF COMPLETION', 0, 180, {
+          align: 'center',
+          width: width,
+        });
 
       // Presented To
       doc
-        .fillColor('#888888')
-        .fontSize(12)
+        .fillColor('#666666')
+        .fontSize(14)
         .font('Helvetica')
-        .text('THIS IS TO CERTIFY THAT', 60, 230);
+        .text('THIS IS PROUDLY PRESENTED TO', 0, 245, {
+          align: 'center',
+          width: width,
+        });
 
       // Recipient Name
       const scriptFontPath = path.join(
@@ -226,102 +259,134 @@ export class CertificateService {
         doc
           .font(scriptFontPath)
           .fillColor('#c41e3a')
-          .fontSize(60)
-          .text(studentName, 60, 260, { width: 500, align: 'left' });
+          .fontSize(64)
+          .text(studentName, 0, 275, { align: 'center', width: width });
       } else {
         doc
           .font('Times-BoldItalic')
           .fillColor('#c41e3a')
-          .fontSize(48)
-          .text(studentName, 60, 260, { width: 500, align: 'left' });
+          .fontSize(54)
+          .text(studentName, 0, 275, { align: 'center', width: width });
       }
 
-      // Horizontal line under name
+      // Horizontal separator
       doc
-        .moveTo(60, 330)
-        .lineTo(400, 330)
+        .moveTo(width / 2 - 150, 355)
+        .lineTo(width / 2 + 150, 355)
         .strokeColor('#e0e0e0')
         .lineWidth(1)
         .stroke();
 
       // Course Title
       doc
-        .fillColor('#1a1a1a')
-        .fontSize(14)
-        .font('Helvetica-Bold')
-        .text(`HAS SUCCESSFULLY COMPLETED THE COURSE`, 60, 360);
+        .fillColor('#666666')
+        .fontSize(12)
+        .font('Helvetica')
+        .text(`FOR SUCCESSFULLY COMPLETING THE COURSE`, 0, 375, {
+          align: 'center',
+          width: width,
+        });
 
       doc
-        .fillColor('#c41e3a')
-        .fontSize(24)
+        .fillColor('#1a1a1a')
+        .fontSize(28)
         .font('Helvetica-Bold')
-        .text(enrollment.course.title.toUpperCase(), 60, 385, { width: 480 });
+        .text(enrollment.course.title.toUpperCase(), 0, 400, {
+          align: 'center',
+          width: width,
+        });
 
       // Certification text
       doc
-        .fontSize(11)
+        .fontSize(10)
         .font('Helvetica')
-        .fillColor('#666666')
+        .fillColor('#888888')
         .text(
-          `Issued on ${completionDate} by Ethio Study Learning Platform. This achievement recognizes the dedication and effort put forth in mastering the course materials and requirements.`,
-          60,
+          `Issued on ${completionDate} by Ethio Study Learning Platform.`,
+          0,
           450,
-          { width: 400, align: 'left', lineGap: 4 },
+          { align: 'center', width: width },
         );
 
-      // QR Code for verification
-      doc.image(qrCodeDataUrl, doc.page.width - 160, 450, { width: 80 });
+      // Signatures
+      const sigY = height - 120;
+      const sigWidth = 200;
+      const centerX = width / 2;
+
+      // Platform Signature (Centered)
+      // A more compact, elegant scribble - Moved DOWN to sit on the line
+      doc.save();
+      doc.translate(centerX - 40, sigY - 25); // Moved from sigY - 45 to sigY - 25
+      doc.lineWidth(1.5);
+      doc.lineCap('round');
+      doc.lineJoin('round');
+      doc.strokeColor('#003366');
+
+      // Compact scribble paths
+      doc.moveTo(0, 15)
+         .bezierCurveTo(5, -5, 15, -5, 20, 10)      // First loop
+         .bezierCurveTo(25, 25, 35, 0, 45, 5)   // Middle wave
+         .bezierCurveTo(55, 10, 60, 25, 80, 15)   // Final flourish
+         .stroke();
+      
+      // Short, elegant underline flourish sitting directly on the line
+      doc.moveTo(-5, 22)
+         .bezierCurveTo(25, 18, 55, 25, 85, 20)
+         .stroke();
+      
+      doc.restore();
+
+      // Add a "Signature" label above the line for clarity
       doc
-        .fontSize(8)
-        .fillColor('#888888')
-        .text('Scan to verify', doc.page.width - 160, 535, {
-          width: 80,
+        .fontSize(7)
+        .fillColor('#aaaaaa')
+        .font('Helvetica')
+        .text('OFFICIAL SIGNATURE', centerX - sigWidth / 2, sigY - 32, { // Moved from -52 to -32
+          width: sigWidth,
           align: 'center',
         });
 
-      // Signatures
-      const sigY = doc.page.height - 150;
-
-      // Left Signature
       doc
-        .moveTo(60, sigY + 40)
-        .lineTo(200, sigY + 40)
+        .moveTo(centerX - sigWidth / 2, sigY)
+        .lineTo(centerX + sigWidth / 2, sigY)
         .strokeColor('#333')
+        .lineWidth(1)
         .stroke();
       doc
-        .fontSize(10)
+        .fontSize(12)
         .fillColor('#1a1a1a')
         .font('Helvetica-Bold')
-        .text('ETHIO STUDY', 60, sigY + 50);
-      doc
-        .fontSize(8)
-        .fillColor('#888888')
-        .font('Helvetica')
-        .text('Authorized Platform', 60, sigY + 65);
-
-      // Right Signature
-      const rightSigX = doc.page.width - 200;
-      doc
-        .moveTo(rightSigX, sigY + 40)
-        .lineTo(rightSigX + 140, sigY + 40)
-        .strokeColor('#333')
-        .stroke();
-      doc
-        .fontSize(10)
-        .fillColor('#1a1a1a')
-        .font('Helvetica-Bold')
-        .text(teacherName.toUpperCase(), rightSigX, sigY + 50);
-      doc
-        .fontSize(8)
-        .fillColor('#888888')
-        .font('Helvetica')
-        .text('Course Instructor', rightSigX, sigY + 65);
-
-      // Certificate ID (Serial Number) at the bottom
+        .text('ETHIO STUDY', centerX - sigWidth / 2, sigY + 10, {
+          width: sigWidth,
+          align: 'center',
+        });
       doc
         .fontSize(9)
+        .fillColor('#888888')
+        .font('Helvetica')
+        .text('Authorized Certification Board', centerX - sigWidth / 2, sigY + 25, {
+          width: sigWidth,
+          align: 'center',
+        });
+
+      // QR Code for verification - Bottom Right
+      const qrSize = 60;
+      doc.image(qrCodeDataUrl, width - 110, height - 110, {
+        width: qrSize,
+      });
+      doc
+        .fontSize(7)
         .fillColor('#aaaaaa')
-        .text(`Certificate ID: ${certificateId}`, 60, doc.page.height - 50);
+        .text('SCAN TO VERIFY', width - 110, height - 45, {
+          align: 'center',
+          width: qrSize,
+        });
+
+      // Certificate ID (Serial Number) at the very bottom
+      doc
+        .fontSize(8)
+        .fillColor('#cccccc')
+        .text(`Certificate ID: ${certificateId}`, 50, height - 45);
 
       doc.end();
     });
