@@ -89,14 +89,15 @@ export class CartService {
       );
     }
 
-    // 2. Check if student already enrolled
+    // 2. Check if student already has an active enrollment
+    // We allow pending_payment enrollments (from failed/abandoned payment attempts) to be re-added
     const enrollment = await this.prisma.enrollment.findUnique({
       where: {
         studentId_courseId: { studentId: userId, courseId },
       },
     });
 
-    if (enrollment) {
+    if (enrollment && enrollment.status === 'active') {
       throw new BadRequestException('You are already enrolled in this course');
     }
 
