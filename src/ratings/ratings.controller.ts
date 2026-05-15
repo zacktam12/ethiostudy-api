@@ -35,12 +35,11 @@ export class RatingsController {
   constructor(private readonly ratingsService: RatingsService) {}
 
   @Post('courses/:courseId/ratings')
-  @UseGuards(JwtGuard, RolesGuard)
-  @Roles(UserRole.STUDENT)
+  @UseGuards(JwtGuard)
   @ApiOperation({
-    summary: 'Submit a new rating (Students only)',
+    summary: 'Submit a new rating',
     description:
-      'Allows enrolled students to rate a course if they have completed at least 25% of the content.',
+      'Allows enrolled users to rate a course if they have completed at least 25% of the content.',
   })
   @ApiResponse({
     status: 201,
@@ -94,11 +93,10 @@ export class RatingsController {
   }
 
   @Put('ratings/:ratingId')
-  @UseGuards(JwtGuard, RolesGuard)
-  @Roles(UserRole.STUDENT)
+  @UseGuards(JwtGuard)
   @ApiOperation({
     summary: 'Update an existing rating',
-    description: 'Allows students to update their own rating within a course.',
+    description: 'Allows users to update their own rating within a course.',
   })
   @ApiResponse({
     status: 200,
@@ -129,11 +127,10 @@ export class RatingsController {
   }
 
   @Delete('ratings/:ratingId')
-  @UseGuards(JwtGuard, RolesGuard)
-  @Roles(UserRole.STUDENT)
+  @UseGuards(JwtGuard)
   @ApiOperation({
     summary: 'Delete a rating',
-    description: 'Allows students to delete their own rating.',
+    description: 'Allows users to delete their own rating.',
   })
   @ApiResponse({
     status: 200,
@@ -158,12 +155,11 @@ export class RatingsController {
   }
 
   @Get('courses/:courseId/ratings/me')
-  @UseGuards(JwtGuard, RolesGuard)
-  @Roles(UserRole.STUDENT)
+  @UseGuards(JwtGuard)
   @ApiOperation({
     summary: 'Get current user rating for a course',
     description:
-      'Fetches the rating that the current student submitted for a course',
+      'Fetches the rating that the current user submitted for a course',
   })
   @ApiResponse({ status: 200, description: 'Returns your rating' })
   @ApiNotFoundResponse({ description: 'Rating not found' })
